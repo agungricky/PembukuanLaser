@@ -7,6 +7,7 @@ use App\Http\Controllers\GudangController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IklanController;
 use App\Http\Controllers\kategoriController;
+use App\Http\Controllers\MetaController;
 use App\Http\Controllers\PackingPesananController;
 use App\Http\Controllers\PembeliController;
 use App\Http\Controllers\PenjualanController;
@@ -306,6 +307,21 @@ Route::middleware(['web', 'auth'])->group(function () {
 
             return redirect('/login');
         })->name('docs.logout');
+    });
+
+    // ===================== Admin Meta ===================== //
+    Route::middleware(['auth', 'role:pegawai'])->group(function () {
+        Route::prefix('meta')->controller(MetaController::class)->name('meta.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/', 'dashboard')->name('dashboard');
+            Route::get('/pesanan', 'pesanan')->name('pesanan');
+
+            // Route::get('/orders', 'orders')->name('orders');
+            // Route::get('/resi', 'resi')->name('resi');
+            // Route::get('/packing', 'packing')->name('packing');
+            // Route::get('/shipping', 'shipping')->name('shipping');
+            // Route::get('/profile', 'profile')->name('profile');
+        });
     });
 });
 

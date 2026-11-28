@@ -11,7 +11,7 @@ use App\Http\Controllers\Api\WilayahController as ApiWilayahController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
 
-Route::post('/login', [AuthController::class, 'login'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('api.login');
 Route::get('/file', [FileGatorController::class, 'show'])
     ->withoutMiddleware('auth:sanctum')
     ->middleware('signed')
