@@ -216,7 +216,7 @@
 
         gap: 5px;
 
-        padding-top: 8px;
+        padding-top: 22px;
         padding-bottom: 12px;
 
         overflow-y: auto;
@@ -458,12 +458,13 @@
         flex: 0 0 auto;
         flex-shrink: 0;
 
-        margin-top: auto;
-
         width: 100%;
-        padding: 15px 5px 8px;
+        margin-top: auto;
+        padding: 13px 10px 12px;
 
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.045);
 
         color: #94a3b8;
 
@@ -472,6 +473,23 @@
         letter-spacing: 0.3px;
 
         box-sizing: border-box;
+    }
+
+    .sidebar .sfoot div:first-child {
+        color: #e8efff;
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 0.08em;
+        line-height: 1.35;
+    }
+
+    .sidebar .sfoot div:last-child {
+        margin-top: 4px;
+        color: #91a5c8;
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: 0.1em;
+        line-height: 1.35;
     }
 
 

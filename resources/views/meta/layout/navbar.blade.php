@@ -110,21 +110,21 @@
         align-items: center;
         justify-content: center;
 
-        gap: 7px;
+        gap: 10px;
 
-        height: 34px !important;
+        height: 44px !important;
         min-height: 0 !important;
-        max-height: 34px;
+        max-height: 44px;
 
         width: auto;
 
-        padding: 0 6px !important;
+        padding: 0 !important;
         margin: 0;
 
         background: transparent;
 
-        border: 1px solid transparent;
-        border-radius: 6px;
+        border: 0;
+        border-radius: 0;
 
         font-family: inherit;
         text-align: left;
@@ -139,8 +139,8 @@
 
     .top .avatar:hover,
     .top .avatar-wrapper.open .avatar {
-        background: #f8fafc;
-        border-color: #e2e8f0;
+        background: transparent;
+        border-color: transparent;
     }
 
 
@@ -153,24 +153,24 @@
         align-items: center;
         justify-content: center;
 
-        width: 26px;
-        height: 26px;
+        width: 38px;
+        height: 38px;
 
-        min-width: 26px;
-        min-height: 26px;
+        min-width: 38px;
+        min-height: 38px;
 
         padding: 0;
         margin: 0;
 
         flex-shrink: 0;
 
-        background: #2563eb;
-        color: #ffffff;
+        background: transparent;
+        color: #2563eb;
 
-        border-radius: 6px;
+        border-radius: 0;
 
-        font-size: 10px;
-        font-weight: 700;
+        font-size: 16px;
+        font-weight: 800;
         line-height: 1;
 
         box-sizing: border-box;
@@ -214,9 +214,9 @@
 
         color: #1e293b;
 
-        font-size: 11px;
-        font-weight: 600;
-        line-height: 1.1;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 1.2;
 
         white-space: nowrap;
     }
@@ -229,9 +229,9 @@
 
         color: #64748b;
 
-        font-size: 8px;
-        font-weight: 500;
-        line-height: 1.1;
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 1.2;
 
         letter-spacing: 0.2px;
         white-space: nowrap;
