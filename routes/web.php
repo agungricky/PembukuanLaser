@@ -7,6 +7,7 @@ use App\Http\Controllers\GudangController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IklanController;
 use App\Http\Controllers\kategoriController;
+use App\Http\Controllers\MetaController;
 use App\Http\Controllers\PackingPesananController;
 use App\Http\Controllers\PembeliController;
 use App\Http\Controllers\PenjualanController;
@@ -30,7 +31,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use App\Support\ApiDocsOverview;
-
 
 Route::middleware(['web', 'auth'])->group(function () {
 
@@ -146,7 +146,6 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::prefix('cek')
             ->controller(PesananCekController::class)
             ->group(function () {
-
                 Route::get('/', 'index')->name('pesanan.cek');
                 Route::post('/{no_pesanan}/aktifkan', 'aktifkan')->name('pesanan.cek.aktifkan');
                 Route::post('/{no_pesanan}/selesai', 'selesai')->name('pesanan.cek.selesai');
@@ -247,70 +246,37 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::get('/pesanan/preview-resi/{token}', [PesananController::class, 'previewResi'])->name('pesanan.preview-resi');
     });
 
-
-
     Route::middleware(['auth', 'role:developer'])->group(function () {
-
         Route::get('/docs/panel', function () {
-
             $groups = ApiDocsOverview::groups();
-
             $totalEndpoints = $groups->sum('total');
             $totalGroups = $groups->count();
-
             return response()
-                ->view('api.overview', compact(
-                    'groups',
-                    'totalEndpoints',
-                    'totalGroups'
-                ))
+                ->view('api.overview', compact('groups', 'totalEndpoints', 'totalGroups'))
                 ->header('Cache-Control', 'no-store, private');
         })->name('docs.panel');
 
         Route::get('/docs/swagger', function (Request $request) {
-
             $groups = ApiDocsOverview::groups();
-
             $groupKey = $request->query('group');
-
-            // Tanpa group = tampilkan semua endpoint.
             $selectedGroup = null;
             $allowedEndpoints = null;
-
             if ($groupKey !== null) {
-
                 abort_unless(is_string($groupKey), 404);
-
                 $selectedGroup = $groups->firstWhere('key', $groupKey);
-
                 abort_unless($selectedGroup, 404);
-
                 $allowedEndpoints = $selectedGroup['endpoints'];
             }
 
             $token = $request->session()->get('developer_trial_token');
-
             $tokenId = $request->session()->get('developer_trial_token_id');
-
-            $environment = app()->environment('local')
-                ? 'local'
-                : 'production';
-
-            $record = $tokenId
-                ? $request->user()->tokens()->find($tokenId)
-                : null;
-
+            $environment = app()->environment('local') ? 'local' : 'production';
+            $record = $tokenId ? $request->user()->tokens()->find($tokenId) : null;
             $valid = $token
                 && $record
                 && $record->name === 'docs-trial-' . $environment
-                && (
-                    !$record->expires_at
-                    || $record->expires_at->isFuture()
-                )
-                && $request->session()->get(
-                    'developer_trial_environment'
-                ) === $environment;
-
+                && (!$record->expires_at || $record->expires_at->isFuture())
+                && $request->session()->get('developer_trial_environment') === $environment;
             if (!$valid) {
                 $token = ApiDeveloperTrialToken::issue($request);
             }
@@ -325,12 +291,8 @@ Route::middleware(['web', 'auth'])->group(function () {
                 ->header('Cache-Control', 'no-store, private');
         })->name('docs.swagger');
 
-
         Route::post('/docs/logout', function (Request $request) {
-
-            $tokenId = $request->session()
-                ->get('developer_trial_token_id');
-
+            $tokenId = $request->session()->get('developer_trial_token_id');
             if ($tokenId) {
                 $request->user()
                     ->tokens()
@@ -340,12 +302,26 @@ Route::middleware(['web', 'auth'])->group(function () {
             }
 
             Auth::guard('web')->logout();
-
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return redirect('/login');
         })->name('docs.logout');
+    });
+
+    // ===================== Admin Meta ===================== //
+    Route::middleware(['auth', 'role:pegawai'])->group(function () {
+        Route::prefix('meta')->controller(MetaController::class)->name('meta.')->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/', 'dashboard')->name('dashboard');
+            Route::get('/pesanan', 'pesanan')->name('pesanan');
+
+            // Route::get('/orders', 'orders')->name('orders');
+            // Route::get('/resi', 'resi')->name('resi');
+            // Route::get('/packing', 'packing')->name('packing');
+            // Route::get('/shipping', 'shipping')->name('shipping');
+            // Route::get('/profile', 'profile')->name('profile');
+        });
     });
 });
 
@@ -367,9 +343,7 @@ Route::get('/cek-template-editor', function () {
         'path' => $path,
         'exists' => file_exists($path),
         'readable' => is_readable($path),
-        'size' => file_exists($path)
-            ? filesize($path)
-            : null,
+        'size' => file_exists($path) ? filesize($path) : null,
     ];
 });
 

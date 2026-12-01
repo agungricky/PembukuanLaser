@@ -17,7 +17,8 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
-        'leader'
+        'leader',
+        'platform'
     ];
 
     protected $hidden = [
@@ -90,5 +91,10 @@ class User extends Authenticatable
     public function pencairans()
     {
         return $this->hasMany(Pencairan::class, 'user_id');
+    }
+
+    public function komplain()
+    {
+        return $this->hasMany(Komplain::class, 'user_id');
     }
 }

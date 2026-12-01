@@ -3,9 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\FotoMeta;
 use App\Models\Pesanan;
-use App\Models\PesananPerProduk;
 use App\Models\Produk;
 use App\Models\User;
 use App\Services\Pesanan\PesananService;
@@ -14,10 +12,13 @@ use Illuminate\Support\Facades\DB;
 use Dedoc\Scramble\Attributes\Group;
 use App\Services\GoogleSheetsService;
 use App\Services\Pesanan\FotoPesananService;
-use Dotenv\Validator;
-use Illuminate\Support\Facades\Auth;
 use App\Services\Api\FileGatorService as ApiFileGatorService;
 use App\Services\Pesanan\ScanPesananService;
+use Dedoc\Scramble\Attributes\ExcludeRouteFromDocs;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 #[Group('Pesanan')]
 class pesananController extends Controller
@@ -650,7 +651,7 @@ class pesananController extends Controller
             'phone' => ['required', 'regex:/^628[0-9]{7,12}$/'],
 
             // 03. PEMBAYARAN
-            'jenis_transaksi' => 'required|in:cod,non-cod,dp',
+            'jenis_transaksi' => 'required|in:cod,non-cod,dp,por',
             'cod' => 'nullable|numeric|min:0',
             'non_cod' => 'nullable|numeric|min:0',
             'dp' => 'nullable|numeric|min:0',
@@ -698,6 +699,563 @@ class pesananController extends Controller
         }
     }
 
+    /**
+     * Edit Pesanan
+     *
+     * Mengambil detail pesanan berdasarkan nomor pesanan
+     * untuk kebutuhan pengisian form edit pesanan.
+     *
+     * ### Fitur
+     *
+     * - Menampilkan informasi pembeli.
+     * - Menampilkan informasi pesanan.
+     * - Menampilkan produk dalam pesanan.
+     * - Menampilkan alamat customer.
+     * - Menampilkan bukti pembayaran.
+     *
+     * ### Header Request
+     *
+     * | Header | Value |
+     * | --- | --- |
+     * | Authorization | Bearer {token} |
+     * | Accept | application/json |
+     *
+     * ### Parameter
+     *
+     * | Parameter | Tipe | Keterangan |
+     * | --- | --- | --- |
+     * | no_pesanan | string | Nomor pesanan yang akan diedit |
+     *
+     * ### Contoh Request
+     *
+     * ```http
+     * GET /api/pesanan/edit/261126001A
+     * ```
+     *
+     * ### Catatan
+     *
+     * - Nomor pesanan harus terdaftar dalam database.
+     * - wilayah menggunakan nilai asli dari database yang merupakan kode wilayah.
+     * - Field `nama_file` berisi path asli file pada FileGator.
+     * - Field `foto` dan `bukti_bayar` bisa digunakan untuk menampilkan foto.
+     * - Endpoint ini hanya mengambil data untuk di tampilkan di form dan tidak mengubah pesanan.
+     * - Jika pesanan tidak ditemukan, API mengembalikan HTTP 404.
+     */
+    public function edit(PesananService $pesananService, $no_pesanan)
+    {
+        $data = $pesananService->edit($no_pesanan);
+
+        return response()->json([
+            'success' => true,
+            'data' => $data
+        ], 200, [], JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * Update Pesanan
+     *
+     * Memperbarui informasi pembeli, pesanan, alamat pengiriman,
+     * dan data pembayaran berdasarkan nomor pesanan.
+     *
+     * ### Ketentuan Update
+     *
+     * - Jika `pengajuan_resi_meta = false`, data pesanan bisa langsung diperbarui dari cs.
+     * - Jika `pengajuan_resi_meta = true`, perubahan disimpan sebagai pengajuan edit pesanan untuk di tinjau Admin logistik.
+     * - Pengajuan edit pesanan memiliki status awal `pending`.
+     * - Pengajuan tidak langsung mengubah data pesanan asli.
+     * - Daftar produk pesanan tidak diperbarui melalui endpoint ini.
+     * - Namun cara pembayaran atau bukti pembayaran bisa melalui endpoin ini termasuk metode POR (payment on Ready) yang dimana bukti pembayaran dapat di input diakhir.
+     *
+     * ### Header Request
+     *
+     * | Header | Value |
+     * | --- | --- |
+     * | Authorization | Bearer {token} |
+     * | Accept | application/json |
+     * | Content-Type | multipart/form-data |
+     *
+     * ### Data Pesanan
+     *
+     * | Parameter | Tipe | Wajib | Keterangan |
+     * | --- | --- | --- | --- |
+     * | no_pesanan | string | Ya | Nomor pesanan yang terdaftar |
+     * | tanggal_order | datetime | Ya | Format Y-m-d H:i:s, tidak melebihi waktu sekarang |
+     * | nama_pembeli | string | Ya | Nama pembeli, maksimal 255 karakter |
+     * | total_hpp | integer | Ya | Total HPP, minimal 0 |
+     * | total_harga | integer | Ya | Total harga, minimal 0 |
+     * | total_admin | integer | Ya | Total biaya admin, minimal 0 |
+     * | notes | string | Tidak | Catatan pesanan |
+     * | chat_masuk_at | datetime | Tidak | Waktu chat masuk, digunakan pada pengajuan edit |
+     *
+     * ### Alamat Pengiriman
+     *
+     * | Parameter | Tipe | Wajib | Keterangan |
+     * | --- | --- | --- | --- |
+     * | provinsi | string | Ya | Kode provinsi |
+     * | kabupaten_kota | string | Ya | Kode kabupaten atau kota |
+     * | kecamatan | string | Ya | Kode kecamatan |
+     * | desa | string | Tidak | Kode desa |
+     * | alamat_lengkap | string | Ya | Alamat lengkap, maksimal 1000 karakter |
+     * | phone | string | Ya | Nomor WhatsApp dengan awalan 628 |
+     *
+     * ### Pembayaran
+     *
+     * | Parameter | Tipe | Wajib | Keterangan |
+     * | --- | --- | --- | --- |
+     * | jenis_transaksi | string | Ya | cod, non-cod, dp, por |
+     * | cod | numeric | Tidak | Nominal pembayaran COD |
+     * | non_cod | numeric | Tidak | Nominal pembayaran Non-COD |
+     * | dp | numeric | Tidak | Nominal uang muka |
+     * | por | numeric | Tidak | Nominal pembayaran POR |
+     * | bukti_bayar | file | Tidak | JPG, JPEG, PNG, PDF, maksimal 5 MB |
+     *
+     * ### Ketentuan Bukti Pembayaran
+     *
+     * - Upload bukti pembayaran bersifat opsional.
+     * - Jika update langsung tanpa file baru, bukti pembayaran lama dipertahankan.
+     * - Jika update langsung dengan file baru, bukti pembayaran lama diganti.
+     * - Jika pengajuan edit tanpa file baru, bukti pembayaran pengajuan bernilai NULL.
+     * - File bukti pembayaran pengajuan menggunakan suffix `_EP`.
+     * - Bukti pembayaran asli tidak diubah ketika membuat pengajuan.
+     * - Seluruh file bukti pembayaran disimpan pada folder `TF_META`.
+     *
+     * ### Contoh Nama File
+     *
+     * | Jenis | Nama File |
+     * | --- | --- |
+     * | Update langsung | 261126001A.jpg |
+     * | Pengajuan edit | 261126001A_EP.jpg |
+     *
+     * ### Response Update Langsung
+     *
+     * ```json
+     * {
+     *     "success": true,
+     *     "data": {
+     *         "success": true,
+     *         "message": "Pesanan berhasil diperbarui."
+     *     }
+     * }
+     * ```
+     *
+     * ### Response Pengajuan Edit
+     *
+     * ```json
+     * {
+     *     "success": true,
+     *     "data": {
+     *         "success": true,
+     *         "message": "Pengajuan edit pesanan berhasil dibuat.",
+     *         "data": {
+     *             "no_pesanan": "261126001A",
+     *             "status": "pending"
+     *         }
+     *     }
+     * }
+     * ```
+     *
+     * ### HTTP Status Code
+     *
+     * | Status | Keterangan |
+     * | --- | --- |
+     * | 200 | Update atau pengajuan edit berhasil |
+     * | 401 | Bearer Token tidak valid |
+     * | 403 | Tidak memiliki hak akses |
+     * | 404 | Data terkait pesanan tidak ditemukan |
+     * | 422 | Validasi request gagal |
+     * | 500 | Terjadi kesalahan pada server |
+     *
+     * ### Catatan
+     *
+     * - Nomor pesanan harus tersedia pada tabel pesanan.
+     * - Batas kirim update langsung dihitung 3 hari dari tanggal order, jika tanggal order di edit batas kirim akan dihitung ulang otomatis 3 hari.
+     * - User pengajuan diambil otomatis dari pengguna yang login.
+     * - Nominal pembayaran yang kosong pada pengajuan disimpan sebagai 0.
+     */
+    public function update(PesananService $pesananService, Request $request)
+    {
+        $request->validate([
+            // 01. DATA PESANAN
+            'no_pesanan' => ['required', 'string', Rule::exists('pesanan', 'no_pesanan')],
+            'tanggal_order' => 'required|date_format:Y-m-d H:i:s|before_or_equal:now',
+            'nama_pembeli' => 'required|string|max:255',
+            'total_hpp' => 'required|integer|min:0',
+            'total_harga' => 'required|integer|min:0',
+            'total_admin' => 'required|integer|min:0',
+            'notes' => 'nullable|string',
+
+            // 02. ALAMAT PENGIRIMAN
+            'provinsi' => 'required|string|max:255',
+            'kabupaten_kota' => 'required|string|max:255',
+            'kecamatan' => 'required|string|max:255',
+            'desa' => 'nullable|string|max:255',
+            'alamat_lengkap' => 'required|string|max:1000',
+            'phone' => ['required', 'string', 'regex:/^628[0-9]{7,12}$/'],
+
+            // 03. PEMBAYARAN
+            'jenis_transaksi' => 'required|in:cod,non-cod,dp,por',
+            'cod' => 'nullable|numeric|min:0',
+            'non_cod' => 'nullable|numeric|min:0',
+            'dp' => 'nullable|numeric|min:0',
+            'por' => 'nullable|numeric|min:0',
+            'bukti_bayar' => ['sometimes', 'nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ]);
+
+        $pesanan = Pesanan::where('no_pesanan', $request->no_pesanan)
+            ->select('pengajuan_resi_meta')->first();
+
+        $pengajuanResi = $pesanan->pengajuan_resi_meta;
+        if ($pengajuanResi == true) {
+            $data = $pesananService->pengajuanUpdate($request);
+        } elseif ($pengajuanResi == false) {
+            $data = $pesananService->update($request);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $data
+        ]);
+    }
+
+    /**
+     * Hapus Pesanan
+     *
+     * Menghapus pesanan secara langsung atau mengajukan penghapusan
+     * pesanan berdasarkan status pengajuan resi dan nomor resi.
+     *
+     * ### Header Request
+     * ```http
+     * Authorization: Bearer {token}
+     * Accept: application/json
+     * Content-Type: application/json
+     * ```
+     *
+     * ### Parameter Request
+     * - **no_pesanan** : string, wajib diisi dan terdaftar pada tabel pesanan.
+     * - **keterangan** : string, wajib diisi apabila pengajuan penghapusan pesanan & tidak wajib di isi jika dihapus langsung.
+     *
+     * ### Catatan
+     * - Pada aplikasi mobile, field keterangan dapat
+     *   ditampilkan apabila `no_resi` tidak bernilai `null` dan
+     *   `pengajuan_resi_meta` bernilai `1` (true).
+     * - Field tersebut wajib diisi sebagai alasan pengajuan penghapusan pesanan.
+     * - Apabila kondisi tersebut tidak terpenuhi, field keterangan tidak perlu ditampilkan.
+     * 
+     * ### Contoh Request
+     * ```http
+     * DELETE /api/pesanan/delete/261126001A
+     * ```
+     *
+     * ### Body Request
+     * ```json
+     * {
+     *     "keterangan": "Pembeli membatalkan pesanan"
+     * }
+     * ```
+     *
+     * ### Hasil Respon
+     *
+     * **HTTP 200 - Berhasil**
+     * ```json
+     * {
+     *     "success": true,
+     *     "message": "Pesanan berhasil dihapus"
+     * }
+     * ```
+     *
+     * **HTTP 422 - Gagal**
+     * ```json
+     * {
+     *     "success": false,
+     *     "message": "Pesanan tidak memenuhi syarat penghapusan."
+     * }
+     * ```
+     *
+     * ### Keterangan Error
+     * - **401** : Token tidak valid atau pengguna belum login.
+     * - **403** : Pengguna tidak memiliki hak akses.
+     * - **404** : Pesanan tidak ditemukan setelah validasi.
+     * - **422** : Validasi gagal atau pesanan tidak memenuhi syarat.
+     * - **500** : Terjadi kesalahan pada server.
+     *
+     * ### Ketentuan
+     * - Jika pengajuan_resi_meta bernilai false dan no_resi bernilai null,
+     *   pesanan akan langsung dihapus beserta data terkait.
+     * - Jika pengajuan_resi_meta bernilai true dan no_resi tidak null,
+     *   pesanan akan masuk ke pengajuan penghapusan.
+     * - Pengajuan penghapusan memiliki status awal pending.
+     * - Pesanan yang masuk pengajuan tidak langsung dihapus.
+     * - Status pengajuan terdiri dari pending, approve, dan reject.
+     */
+    public function delete(PesananService $pesananService, $no_pesanan, Request $request)
+    {
+        Validator::make(['no_pesanan' => $no_pesanan], [
+            'no_pesanan' => 'required|string|exists:pesanan,no_pesanan',
+        ])->validate();
+
+        $pesanan = Pesanan::where('no_pesanan', $no_pesanan)->firstOrFail();
+        if ($pesanan->pengajuan_resi_meta == true && $pesanan->no_resi !== null) {
+            $request->validate([
+                'keterangan' => 'required|string',
+            ]);
+            $pesananService->pengajuanDelete($pesanan, $request);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Hapus pesanan berhasil di ajukan",
+            ]);
+        } elseif ($pesanan->pengajuan_resi_meta == false && $pesanan->no_resi === null) {
+            $pesananService->delete($pesanan);
+
+            return response()->json([
+                'success' => true,
+                'message' => "Pesanan berhasil dihapus",
+            ]);
+        } else {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pesanan tidak memenuhi syarat penghapusan.',
+            ], 422);
+        }
+    }
+
+    /**
+     * Pengajuan Komplain Pesanan
+     *
+     * Digunakan untuk mengajukan komplain berdasarkan nomor pesanan
+     * dengan melampirkan satu atau beberapa bukti berupa foto dan video.
+     *
+     * ### Catatan Mobile
+     *
+     * - Mobile hanya perlu menampilkan satu field upload bukti komplain.
+     * - Field tersebut harus mendukung pemilihan beberapa file (multiple files).
+     * - Foto dan video dapat dipilih dan diunggah secara bersamaan.
+     * - Tidak perlu memisahkan field upload foto dan video.
+     * - Pengguna dapat menambahkan atau menghapus file sebelum pengajuan dikirim.
+     * - Seluruh file dikirim menggunakan parameter `files[]` dalam
+     *   format multipart/form-data.
+     * - Minimal satu file dengan ukuran maksimal 5 MB per file.
+     * - Penamaan file dan lokasi penyimpanan ditentukan otomatis oleh backend.
+     * 
+     * ### Header Request
+     *
+     * ```http
+     * Accept: application/json
+     * Authorization: Bearer {token}
+     * ```
+     *
+     * ### Parameter Request
+     *
+     * Content-Type: multipart/form-data
+     *
+     * | Parameter | Wajib | Tipe | Batasan / Pilihan |
+     * |-----------|-------|------|-------------------|
+     * | no_pesanan | Ya | String | Parameter URL dan terdaftar pada tabel pesanan |
+     * | keterangan | Tidak | String | Keterangan komplain |
+     * | files[] | Ya | Array File | Minimal 1 file |
+     * | files.* | Ya | File | JPG, JPEG, PNG, WEBP, MP4, MOV. Maksimal 50 MB per file |
+     *
+     * ### Contoh Request
+     *
+     * ```http
+     * POST /api/pesanan/komplain/20261126001A
+     * ```
+     *
+     * Body (multipart/form-data):
+     *
+     * | Key | Type | Value |
+     * |-----|------|-------|
+     * | keterangan | Text | Barang Rusak |
+     * | files[] | File | foto_01.png |
+     * | files[] | File | video_01.mp4 |
+     *
+     * ### Hasil Respon
+     *
+     * HTTP 201 - Created
+     *
+     * ```json
+     * {
+     *     "success": true,
+     *     "message": "Komplain berhasil diajukan.",
+     *     "data": [
+     *         {
+     *             "id": 1,
+     *             "no_pesanan": "20261126001A",
+     *             "user_id": 35,
+     *             "path": "KOMPLAIN/20261126001A/20261126001A_01.png",
+     *             "keterangan": "Barang Rusak",
+     *             "created_at": "2026-11-27T02:43:29.000000Z",
+     *             "updated_at": "2026-11-27T02:43:29.000000Z"
+     *         },
+     *         {
+     *             "id": 2,
+     *             "no_pesanan": "20261126001A",
+     *             "user_id": 35,
+     *             "path": "KOMPLAIN/20261126001A/20261126001A_02.mp4",
+     *             "keterangan": "Barang Rusak",
+     *             "created_at": "2026-11-27T02:43:30.000000Z",
+     *             "updated_at": "2026-11-27T02:43:30.000000Z"
+     *         }
+     *     ]
+     * }
+     * ```
+     *
+     * ### Keterangan Error
+     *
+     * | HTTP Status | Keterangan |
+     * |-------------|------------|
+     * | 401 | Token tidak valid atau belum login |
+     * | 403 | User tidak memiliki hak akses |
+     * | 422 | Validasi gagal atau nomor pesanan tidak ditemukan |
+     * | 500 | Terjadi kesalahan pada server atau upload FileGator |
+     *
+     * ### Ketentuan
+     *
+     * - User wajib melakukan autentikasi menggunakan Bearer Token.
+     * - Nomor pesanan harus terdaftar pada sistem.
+     * - Minimal mengunggah satu file bukti komplain.
+     * - Foto dan video dapat diunggah secara bersamaan.
+     * - Jumlah file tidak dibatasi oleh validasi.
+     * - Ukuran maksimal setiap file adalah 5 MB.
+     * - User ID diambil secara otomatis dari user yang sedang login.
+     * - File disimpan pada FileGator.
+     * - Folder penyimpanan: `KOMPLAIN/{no_pesanan}/`.
+     * - Format nama file: `{no_pesanan}_{no_urut}.{extension}`.
+     * - Nomor urut file dimulai dari 01 pada setiap pengajuan.
+     * - Setiap file disimpan sebagai satu record pada tabel komplain.
+     * - Status awal komplain adalah `pending`.
+     * - Status komplain terdiri dari `pending`, `approve`, dan `reject`.
+     * - Jika salah satu upload gagal, file yang sebelumnya berhasil
+     *   diunggah tetap tersimpan.
+     * - Pengajuan ulang berpotensi menimpa file sebelumnya
+     *   karena nomor urut dimulai kembali dari 01.
+     */
+    public function komplain(PesananService $pesananService, Request $request)
+    {
+        $request->validate([
+            'no_pesanan' => ['required', 'string', 'exists:pesanan,no_pesanan'],
+            'keterangan' => ['nullable', 'string'],
+            'files' => ['required', 'array', 'min:1'],
+            'files.*' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,mp4,mov', 'max:5120'],
+        ]);
+
+        $data = $pesananService->komplain($request);
+
+        return response()->json([
+            'success' => true,
+            'data' => $data
+        ], 200, [], JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * View Komplain Pesanan
+     *
+     * Digunakan untuk menampilkan informasi komplain berdasarkan nomor
+     * pesanan beserta seluruh bukti komplain berupa foto dan video.
+     *
+     * ### Header Request
+     *
+     * ```http
+     * Accept: application/json
+     * Authorization: Bearer {token}
+     * ```
+     *
+     * ### Parameter Request
+     *
+     * | Parameter | Wajib | Tipe | Keterangan |
+     * |-----------|-------|------|------------|
+     * | no_pesanan | Ya | String | Nomor pesanan yang terdaftar pada sistem |
+     *
+     * ### Contoh Request
+     *
+     * ```http
+     * GET /api/pesanan/komplain/20261126001A
+     * ```
+     *
+     * ### Hasil Respon
+     *
+          * HTTP 200 - OK
+     *
+     * ```json
+     * {
+     *     "success": true,
+     *     "data": {
+     *         "pesanan": {
+     *             "noPesanan": "20261126001A",
+     *             "komplain": "Barang Rusak",
+     *             "user": "dev",
+     *             "namaPembeli": "Pembeli Uji",
+     *             "noResi": "1111",
+     *             "platform": "meta",
+     *             "status": "proses",
+     *             "pengajuanKomplain": "pending"
+     *         },
+     *         "bukti": [
+     *             {
+     *                 "id": 1,
+     *                 "path": "https://pembukuan.test/api/file?path=KOMPLAIN%2F20261126001A%2F20261126001A_01.png&signature=..."
+     *             },
+     *             {
+     *                 "id": 2,
+     *                 "path": "https://pembukuan.test/api/file?path=KOMPLAIN%2F20261126001A%2F20261126001A_02.mp4&signature=..."
+     *             },
+     *             {
+     *                 "id": 3,
+     *                 "path": "https://pembukuan.test/api/file?path=KOMPLAIN%2F20261126001A%2F20261126001A_03.mp4&signature=..."
+     *             }
+     *         ]
+     *     }
+     * }
+     * ```
+     *
+     * ### Status Pengajuan Komplain
+     *
+     * | Nilai | Keterangan |
+     * |-------|------------|
+     * | pending | Menunggu persetujuan |
+     * | approve | Pengajuan komplain disetujui |
+     * | reject | Pengajuan komplain ditolak |
+     *
+     * ### Catatan Mobile
+     *
+     * - Field `status` merupakan status pesanan.
+     * - Field `pengajuanKomplain` merupakan status pengajuan komplain.
+     * - Gunakan field `pengajuanKomplain` untuk menampilkan status
+     *   persetujuan komplain pada halaman mobile.
+     *
+     * ### Keterangan Error
+     *
+     * | HTTP Status | Keterangan |
+     * |-------------|------------|
+     * | 401 | Token tidak valid atau belum login |
+     * | 403 | User tidak memiliki hak akses |
+     * | 404 | Nomor pesanan tidak ditemukan |
+     * | 500 | Terjadi kesalahan pada server |
+     *
+     * ### Ketentuan
+     *
+     * - User wajib melakukan autentikasi menggunakan Bearer Token.
+     * - Nomor pesanan dikirim melalui parameter URL.
+     * - Informasi pesanan ditampilkan satu kali.
+     * - Seluruh bukti komplain ditampilkan dalam satu array `bukti`.
+     * - Jumlah bukti komplain bersifat dinamis.
+     * - Bukti komplain diurutkan berdasarkan ID secara ascending.
+     * - Keterangan komplain dan nama user diambil dari data komplain pertama.
+     * - Field `status` merupakan status pesanan, bukan status persetujuan komplain.
+     * - Path file dikembalikan dalam bentuk Signed URL di mobile application bisa menggunakan liberary pemutar vidio untuk dapat memutar vidio.
+     *
+     */
+    public function viewKomplain(PesananService $pesananService, string $no_pesanan): JsonResponse
+    {
+        $data = $pesananService->komplainView($no_pesanan);
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+        ], 200, [], JSON_UNESCAPED_SLASHES);
+    }
+
+    #[ExcludeRouteFromDocs]
     public function googleSheet(Request $request, GoogleSheetsService $googleSheets)
     {
         $data = $request->validate([
@@ -1546,17 +2104,27 @@ class pesananController extends Controller
      * File MP3 dapat disimpan secara lokal di aplikasi mobile
      * sehingga tidak perlu dikirim melalui API.
      */
-    public function scanUpdate(ScanPesananService $scanPesananService, $no_pesanan)
-    {
+    public function scanUpdate(
+        ScanPesananService $scanPesananService,
+        $no_pesanan
+    ) {
         $data = $scanPesananService->scanUpdate($no_pesanan);
+
+        if (!$data['success']) {
+            return response()->json([
+                'success' => false,
+                'message' => $data['message'],
+            ], 422);
+        }
 
         return response()->json([
             'success' => true,
+            'message' => $data['message'],
             'data' => (object) [
-                'no_pesanan' => $data->no_pesanan,
-                'status' => $data->status,
-            ]
-        ]);
+                'no_pesanan' => $data['data']->no_pesanan,
+                'status' => $data['data']->status,
+            ],
+        ], 200);
     }
 
     /**

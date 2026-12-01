@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\FotoMeta;
 use App\Services\Api\FileGatorService as ApiFileGatorService;
 use App\Services\Storage\DriveService;
 use Illuminate\Http\JsonResponse;
@@ -11,9 +10,15 @@ use Illuminate\Http\Request;
 use Throwable;
 use Dedoc\Scramble\Attributes\Response;
 use App\Services\Api\FileGatorService;
-use App\Models\ReqFoto;
-use Illuminate\Support\Facades\DB;
 use Dedoc\Scramble\Attributes\ExcludeRouteFromDocs;
+use Illuminate\Support\Facades\Http;
+use GuzzleHttp\Cookie\CookieJar;
+use RuntimeException;
+
+use InvalidArgumentException;
+use OutOfBoundsException;
+
+use function React\Promise\all;
 
 class FileGatorController extends Controller
 {
@@ -348,5 +353,42 @@ class FileGatorController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    public function delete(DriveService $driveService, Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'paths' => ['required', 'array', 'min:1', 'max:50'],
+            'paths.*' => ['required', 'string', 'max:500', 'distinct'],
+        ]);
+
+        try {
+            $result = $this->$driveService->delete($data['paths']);
+
+            return response()->json([
+                'success' => true,
+                'message' => 'File berhasil dihapus',
+                'data' => $result,
+            ], 200, [], JSON_UNESCAPED_SLASHES);
+        } catch (InvalidArgumentException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        } catch (OutOfBoundsException $e) {
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+            ], 404);
+        } catch (Throwable $e) {
+            report($e);
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghapus atau mengonfirmasi penghapusan file dari FileGator',
+                'error' => config('app.debug')
+                    ? $e->getMessage()
+                    : null,
+            ], 502);
+        }
     }
 }

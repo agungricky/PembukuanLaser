@@ -6,6 +6,7 @@ use App\Models\Pesanan;
 use App\Models\progres_pesanan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class ScanPesananService
 {
@@ -17,22 +18,51 @@ class ScanPesananService
     public function scanUpdate($no_pesanan)
     {
         return DB::transaction(function () use ($no_pesanan) {
+
             $pesanan = Pesanan::where('no_pesanan', $no_pesanan)
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            if ($pesanan->platform == "meta") {
+                if ($pesanan->no_resi == null || $pesanan->foto_at == null) {
+                    return [
+                        'success' => false,
+                        'message' => 'Pesanan Belum punya resi atau belum memiliki foto barang jadi.',
+                    ];
+                }
+            }
+
+            if ($pesanan->status === 'kirim') {
+                return [
+                    'success' => false,
+                    'message' => 'Pesanan sudah dikirim.',
+                ];
+            }
+
+            if ($pesanan->status !== 'proses') {
+                return [
+                    'success' => false,
+                    'message' => 'Pesanan tidak dapat dikirim karena berstatus '
+                        . $pesanan->status . '.',
+                ];
+            }
+
             $pesanan->update([
                 'status' => 'kirim',
-                'id_user_kirim' => userLogin()?->id,
+                'id_user_kirim' => Auth::id(),
             ]);
 
             progres_pesanan::create([
                 'no_pesanan' => $pesanan->no_pesanan,
                 'role' => 'dikirim',
-                'user_id' => userLogin()?->id,
+                'user_id' => Auth::id(),
             ]);
 
-            return $pesanan;
+            return [
+                'success' => true,
+                'message' => 'Pesanan berhasil dikirim.',
+                'data' => $pesanan,
+            ];
         });
     }
 

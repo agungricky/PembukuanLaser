@@ -9,12 +9,9 @@ use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\RingkasanController;
 use App\Http\Controllers\Api\WilayahController as ApiWilayahController;
 use Illuminate\Support\Facades\Route;
-use App\Services\GoogleSheetsService;
-use Illuminate\Http\Request;
 use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
-use Dedoc\Scramble\Attributes\ExcludeRouteFromDocs;
 
-Route::post('/login', [AuthController::class, 'login'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('api.login');
 Route::get('/file', [FileGatorController::class, 'show'])
     ->withoutMiddleware('auth:sanctum')
     ->middleware('signed')
@@ -76,6 +73,12 @@ Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
             Route::get('/detail/{no_pesanan}', 'detail')->name('detail');
             Route::get('/create', 'create')->name('create');
             Route::post('/store', 'store')->name('store');
+            Route::get('/edit/{no_pesanan}', 'edit')->name('edit');
+            Route::patch('/update', 'update')->name('pengajuan.update');
+            Route::delete('/delete/{no_pesanan}', 'delete')->name('delete');
+            Route::post('/komplain', 'komplain')->name('komplain');
+            Route::get('/komplain/{no_pesanan}', 'viewKomplain')->name('komplainView');
+
             Route::post('/google-sheets/store', 'googleSheet');
         });
 
@@ -93,6 +96,7 @@ Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
             ->controller(FileGatorController::class)->group(function () {
                 Route::post('/folders', 'createFolder');
                 Route::post('/upload', 'upload');
+                Route::delete('/delete', 'delete');
             });
     });
 
