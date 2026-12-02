@@ -11,32 +11,37 @@
     </div>
 
     {{-- NAVIGATION --}}
-    <nav class="nav" id="nav">
+    @php
+        $pesananMenuActive = request()->routeIs('meta.pesanan*') || request()->is('meta/orders*');
+        $resiMenuActive = request()->is('meta/resi*');
+        $packingMenuActive = request()->is('meta/packing*');
+        $shippingMenuActive = request()->is('meta/shipping*');
+    @endphp
 
+    <nav class="nav" id="nav">
         {{-- DASHBOARD --}}
         <a href="/meta" class="{{ request()->is('meta') ? 'active' : '' }}">
-
             <i class="bi bi-grid ic"></i>
             <span>Dashboard</span>
-
         </a>
 
         {{-- KELOLA PESANAN --}}
-        <div class="nav-group">
-
-            <button type="button" class="nav-toggle">
+        <div class="nav-group {{ $pesananMenuActive ? 'open has-active' : '' }}">
+            <button type="button" class="nav-toggle" aria-expanded="{{ $pesananMenuActive ? 'true' : 'false' }}">
                 <i class="bi bi-list-ul ic"></i>
                 <span>Kelola Pesanan</span>
                 <i class="bi bi-chevron-down nav-arrow"></i>
             </button>
-
             <div class="nav-submenu">
                 <div class="nav-submenu-inner">
-
-                    <a href="/meta/orders" class="{{ request()->is('meta/orders') ? 'active' : '' }}">
+                    <a href="{{ route('meta.pesanan', 'all') }}"
+                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'all' ? 'active' : '' }}">
                         Semua Pesanan
                     </a>
-
+                    <a href="{{ route('meta.pengajuan-resi',) }}"
+                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'pengajuan-resi' ? 'active' : '' }}">
+                        Pengajuan Resi
+                    </a>
                     <a href="/meta/orders/verifikasi"
                         class="{{ request()->is('meta/orders/verifikasi') ? 'active' : '' }}">
                         Perlu Verifikasi
@@ -53,9 +58,9 @@
         </div>
 
         {{-- BUAT RESI --}}
-        <div class="nav-group">
+        <div class="nav-group {{ $resiMenuActive ? 'open has-active' : '' }}">
 
-            <button type="button" class="nav-toggle">
+            <button type="button" class="nav-toggle" aria-expanded="{{ $resiMenuActive ? 'true' : 'false' }}">
                 <i class="bi bi-printer ic"></i>
                 <span>Buat Resi</span>
                 <i class="bi bi-chevron-down nav-arrow"></i>
@@ -78,9 +83,9 @@
         </div>
 
         {{-- MONITORING PACKING --}}
-        <div class="nav-group">
+        <div class="nav-group {{ $packingMenuActive ? 'open has-active' : '' }}">
 
-            <button type="button" class="nav-toggle">
+            <button type="button" class="nav-toggle" aria-expanded="{{ $packingMenuActive ? 'true' : 'false' }}">
                 <i class="bi bi-box-seam ic"></i>
                 <span>Monitoring Packing</span>
                 <i class="bi bi-chevron-down nav-arrow"></i>
@@ -104,9 +109,9 @@
         </div>
 
         {{-- PENGIRIMAN --}}
-        <div class="nav-group">
+        <div class="nav-group {{ $shippingMenuActive ? 'open has-active' : '' }}">
 
-            <button type="button" class="nav-toggle">
+            <button type="button" class="nav-toggle" aria-expanded="{{ $shippingMenuActive ? 'true' : 'false' }}">
                 <i class="bi bi-truck ic"></i>
                 <span>Pengiriman</span>
                 <i class="bi bi-chevron-down nav-arrow"></i>
@@ -569,18 +574,20 @@
 
 
             // Memeriksa submenu yang sedang aktif
+            const initiallyOpen = group.classList.contains('open');
             const hasActive = Boolean(
                 submenu.querySelector('a.active')
             );
+            const shouldOpen = initiallyOpen || hasActive;
 
             group.classList.toggle(
                 'has-active',
-                hasActive
+                shouldOpen
             );
 
 
             // Buka otomatis jika submenu aktif
-            setOpen(group, hasActive);
+            setOpen(group, shouldOpen);
 
 
             // Event klik menu utama

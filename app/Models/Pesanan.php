@@ -87,9 +87,7 @@ class Pesanan extends Model
     public function user()
     {
         return $this->belongsTo(
-            User::class,
-            'id_user',
-            'id'
+            User::class, 'id_user','id'
         )->withTrashed();
     }
 

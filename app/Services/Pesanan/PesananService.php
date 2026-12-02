@@ -186,7 +186,7 @@ class PesananService
     public function edit($no_pesanan)
     {
         $data = $this->detailpesanan($no_pesanan);
-        $pesanan = Pesanan::with('customer_address')
+        $pesanan = Pesanan::with('customer_address', 'user')
             ->where('no_pesanan', data_get($data, 'pesanan.noPesanan'))
             ->firstOrFail();
 
@@ -195,7 +195,11 @@ class PesananService
         $data->pesanan['totalAdmin'] = $pesanan->total_admin;
         $data->pesanan['chatMasuk'] = $pesanan->chat_masuk_at;
         $data->pesanan['pengajuan_resi_meta'] = $pesanan->pengajuan_resi_meta;
-
+        $data->pesanan['namaCS'] = $pesanan->user->name;
+        $data->pesanan['ekspedisi'] = $pesanan->kurir;
+        $data->pesanan['batasKirim'] = $pesanan->batas_kirim_at;
+        $data->pesanan['countResiCetak'] = $pesanan->resi_print_count;
+        $data->pesanan['pengajuanResi'] = $pesanan->pengajuan_resi_meta;
 
         // 02. ALAMAT PENGIRIMAN
         $address = $pesanan->customer_address;
@@ -209,12 +213,8 @@ class PesananService
         ];
 
         // 03. INFORMASI PRODUK
-        $nominalProduk = PesananPerProduk::where(
-            'no_pesanan',
-            $data->pesanan['noPesanan']
-        )
-            ->select('id_per_produk', 'hpp', 'harga')
-            ->get()
+        $nominalProduk = PesananPerProduk::where('no_pesanan', $data->pesanan['noPesanan'])
+            ->select('id_per_produk', 'hpp', 'harga')->get()
             ->keyBy('id_per_produk');
 
         $data->informasiProduk = collect($data->informasiProduk)

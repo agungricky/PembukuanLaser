@@ -34,7 +34,7 @@
         <div class="modal">
             <div class="modalhead">
                 <h3 id="modalTitle">Detail Pesanan</h3><button class="xbtn" onclick="closeModal()"
-                    aria-label="Tutup">×</button>
+                    aria-label="Tutup">x</button>
             </div>
             <div class="modalbody" id="modalBody"></div>
         </div>

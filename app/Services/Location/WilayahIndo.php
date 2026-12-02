@@ -39,7 +39,6 @@ class WilayahIndo
         return $this->wilayah("villages/{$kecamatanId}");
     }
 
-
     public function alamatLengkap(string $desaId): object
     {
         if (!preg_match('/^\d{2}\.\d{2}\.\d{2}\.\d{4}$/', $desaId)) {

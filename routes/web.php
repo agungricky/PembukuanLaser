@@ -314,7 +314,17 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::prefix('meta')->controller(MetaController::class)->name('meta.')->group(function () {
             Route::get('/', 'index')->name('index');
             Route::get('/', 'dashboard')->name('dashboard');
-            Route::get('/pesanan', 'pesanan')->name('pesanan');
+
+            // Rincian 
+            Route::get('/pesanan/rincian/{no_pesanan}', 'rincianPesanan')->name('pesanan.rincian');
+
+            // Halaman pesanan
+            Route::get('/pesanan/{proses}', 'pesananView')->name('pesanan');
+            Route::get('/pesanan/{proses}/json', 'pesanan')->name('pesanan.json');
+
+            Route::get('/pengajuan-resi','pengajuanResi')->name('pengajuan-resi');
+            Route::get('/pengajuan-resi/json','pengajuanResi_json')->name('pengajuan-resi.json');
+
 
             // Route::get('/orders', 'orders')->name('orders');
             // Route::get('/resi', 'resi')->name('resi');

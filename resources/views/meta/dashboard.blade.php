@@ -146,8 +146,21 @@
             }
 
             .dt-container {
+                position: relative;
                 width: 100%;
                 min-width: 0;
+            }
+
+            /* Beri ruang agar indikator loading tidak menempel pada header tabel. */
+            #datatable_wrapper .dt-layout-row.dt-layout-table {
+                min-height: 180px;
+            }
+
+            #datatable_wrapper .dt-processing {
+                top: 112px !important;
+                left: 50% !important;
+                margin: 0 !important;
+                transform: translateX(-50%);
             }
 
             /* Pagination minimalis */
@@ -249,16 +262,13 @@
                     autoWidth: false,
 
                     ajax: {
-                        url: "{{ route('meta.pesanan') }}",
+                        url: "{{ route('meta.pesanan.json', 'proses') }}",
                         type: 'GET',
-
                         headers: {
                             'Accept': 'application/json'
                         },
-
                         dataSrc: function(response) {
                             console.log('Response:', response);
-
                             return response.data;
                         },
 
@@ -315,6 +325,7 @@
                     language: {
                         search: '',
                         searchPlaceholder: 'Cari No. Pesanan / CS...',
+                        loadingRecords: '',
                         processing: 'Memuat data...',
                         emptyTable: 'Belum ada data pesanan',
                         zeroRecords: 'Pesanan tidak ditemukan',
