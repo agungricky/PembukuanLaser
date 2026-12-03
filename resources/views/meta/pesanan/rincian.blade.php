@@ -540,17 +540,11 @@
         </div>
 
         <div class="detail-card product-section-card">
-
             <div class="detail-card-header product-section-header">
-
                 <div class="d-flex align-items-center gap-2">
-
                     <i class="bi bi-box-seam"></i>
-
                     <span>Daftar Produk</span>
-
                 </div>
-
                 <span class="detail-muted ms-auto">
                     1 Item &bull; 1 Qty
                 </span>

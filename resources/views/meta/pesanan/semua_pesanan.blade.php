@@ -11,6 +11,7 @@
             <span class="badge bg-primary">No Pesanan</span>
             <span class="badge bg-primary">No Resi</span>
         </div>
+        
         <div class="vr d-none d-md-block"></div>
         <div class="d-flex align-items-center gap-2">
             <span class="small fw-semibold">Data Tampil :</span>

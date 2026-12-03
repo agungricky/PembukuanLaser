@@ -1,5 +1,4 @@
 <aside class="sidebar">
-
     {{-- BRAND --}}
     <div class="brand">
         <div class="lck-mark">LCK</div>
@@ -38,10 +37,18 @@
                         class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'all' ? 'active' : '' }}">
                         Semua Pesanan
                     </a>
-                    <a href="{{ route('meta.pengajuan-resi',) }}"
+
+                     <a href="{{ route('meta.pesanan', 'proses') }}"
+                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'proses' ? 'active' : '' }}">
+                        Pesanan Proses
+                    </a>
+
+                    {{-- <a href="{{ route('meta.pengajuan-resi',) }}"
                         class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'pengajuan-resi' ? 'active' : '' }}">
                         Pengajuan Resi
-                    </a>
+                    </a> --}}
+                    
+                    
                     <a href="/meta/orders/verifikasi"
                         class="{{ request()->is('meta/orders/verifikasi') ? 'active' : '' }}">
                         Perlu Verifikasi
@@ -150,7 +157,6 @@
             <span>Profil</span>
 
         </a>
-
     </nav>
 
     {{-- FOOTER --}}
@@ -158,9 +164,7 @@
         <div>LASER CUSTOM KEDIRI</div>
         <div>META · ADMIN LOGISTIK</div>
     </div>
-
 </aside>
-
 
 <style>
     /* =====================================
@@ -170,6 +174,9 @@
     .sidebar {
         display: flex;
         flex-direction: column;
+
+        width: 220px;
+        flex: 0 0 220px;
 
         position: sticky;
         top: 0;
@@ -198,10 +205,27 @@
         min-width: 0;
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 8px;
 
-        padding: 14px 0px;
+        padding: 12px 0;
         margin: 0;
+    }
+
+    .sidebar .brand .lck-mark {
+        width: 36px;
+        height: 36px;
+        flex-basis: 36px;
+        border-radius: 10px;
+        font-size: 14px;
+    }
+
+    .sidebar .brand b {
+        font-size: 11.5px;
+    }
+
+    .sidebar .brand small {
+        margin-top: 3px;
+        font-size: 9.5px;
     }
 
     /* =====================================
@@ -524,7 +548,6 @@
 
     }
 </style>
-
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {

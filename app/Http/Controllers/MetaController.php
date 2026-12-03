@@ -42,15 +42,14 @@ class MetaController extends Controller
             $this->pesananAppService->edit($no_pesanan)
         ));
 
-        $alamat = $this->wilayahIndo->alamatLengkap(
-            $data->informasiPembeli->address->desa
-        );
-
-        // SISIPKAN NAMA WILAYAH
-        $data->informasiPembeli->address->namaProvinsi = $alamat->provinsi->name;
-        $data->informasiPembeli->address->namaKabupatenKota = $alamat->kabupaten_kota->name;
-        $data->informasiPembeli->address->namaKecamatan = $alamat->kecamatan->name;
-        $data->informasiPembeli->address->namaDesa = $alamat->desa->name;
+        $desaId = $data->informasiPembeli->address->desa ?? null;
+        $alamat = filled($desaId) ? $this->wilayahIndo->alamatLengkap($desaId) : null;
+        if (isset($data->informasiPembeli->address)) {
+            $data->informasiPembeli->address->namaProvinsi = $alamat->provinsi->name ?? null;
+            $data->informasiPembeli->address->namaKabupatenKota = $alamat->kabupaten_kota->name ?? null;
+            $data->informasiPembeli->address->namaKecamatan = $alamat->kecamatan->name ?? null;
+            $data->informasiPembeli->address->namaDesa = $alamat->desa->name ?? null;
+        }
 
         // dd($data);
 
@@ -60,7 +59,12 @@ class MetaController extends Controller
     public function pesananView(string $proses)
     {
         $dataCS = User::where('role', 'cs')->get();
-        return view('meta.pesanan.semua_pesanan', compact('proses', 'dataCS'));
+
+        return match ($proses) {
+            'all' => view('meta.pesanan.semua_pesanan', compact('proses', 'dataCS')),
+            'proses' => view('meta.pesanan.pesanan_proses', compact('proses', 'dataCS')),
+            default => abort(404),
+        };
     }
 
     public function pesanan(string $proses)

@@ -5,6 +5,7 @@ namespace App\Services\Pesanan;
 use App\Models\Pesanan;
 use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
+use Carbon\Carbon;
 
 class PesananWebService
 {
@@ -31,17 +32,18 @@ class PesananWebService
 
         return DataTables::eloquent($pesanan)
             ->addIndexColumn()
-            ->filter(function ($query) {
+            ->filter(function ($query) use ($proses) {
                 $keyword = request()->input('search.value');
                 $tanggal = request()->input('tanggal');
                 $cs = request()->input('cs');
 
-                // FILTER PENCARIAN
                 if (filled($keyword)) {
-                    $query->where(function ($q) use ($keyword) {
+                    $query->where(function ($q) use ($keyword, $proses) {
                         $q->where('no_pesanan', 'like', "%{$keyword}%")
-                            ->orWhere('nama_pembeli', 'like', "%{$keyword}%")
-                            ->orWhere('no_resi', 'like', "%{$keyword}%");
+                            ->orWhere('no_resi', 'like', "%{$keyword}%")
+                            ->when($proses !== 'proses', function ($q) use ($keyword) {
+                                $q->orWhere('nama_pembeli', 'like', "%{$keyword}%");
+                            });
                     });
                 }
 
@@ -54,6 +56,11 @@ class PesananWebService
                         $userQuery->where('id', $cs);
                     });
                 }
+            })
+            ->editColumn('tanggal', function ($row) {
+                return $row->tanggal
+                    ? Carbon::parse($row->tanggal)->format('d/m/Y')
+                    : '-';
             })
             ->rawColumns(['kurir'])
             ->make(true);

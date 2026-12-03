@@ -14,6 +14,7 @@
     <link href="https://cdn.datatables.net/v/dt/dt-3.0.1/datatables.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ asset('css/meta.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/Meta/datatabel.css') }}">
     @stack('styles')
 </head>
 
@@ -440,6 +441,7 @@
     <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/moment.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/daterangepicker/daterangepicker.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="{{ asset('js/Meta/pagination.js') }}"></script>
 
     <script>
         $(document).ready(function() {
