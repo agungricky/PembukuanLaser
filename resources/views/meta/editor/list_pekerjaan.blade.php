@@ -1,13 +1,20 @@
 @extends('meta.layout.index')
 
 @section('content')
-    <div class="bg-white border rounded-3 px-3 py-2 mb-3">
+    <div class="bg-white border rounded-3 px-3 py-2 mb-3 d-flex align-items-center justify-content-between gap-3 flex-wrap">
+        <a href="{{ route('meta.editor.ambilPekerjaan') }}" class="btn btn-light border btn-sm">
+            <i class="bi bi-arrow-left me-1"></i>
+            Kembali
+        </a>
+
         <div class="d-flex align-items-center flex-wrap gap-2">
             <i class="bi bi-info-circle text-primary fs-5"></i>
             <span class="small fw-semibold">Pekerjaan Editor:</span>
             <span class="badge bg-primary">Belum Diedit</span>
             <span class="text-muted small">
-                Daftar perproduk kategori {{ $kategoriNama ?: 'Tidak ditemukan' }}.
+                Kategori
+                <i class="bi bi-chevron-right ms-1"></i> <span
+                    class="fw-bold">{{ $kategoriNama ?: 'Tidak Punya Kategori' }}</span>.
             </span>
         </div>
     </div>
@@ -21,10 +28,10 @@
                 <h6 class="mb-0 fw-semibold">Daftar Perproduk</h6>
             </div>
 
-            <a href="{{ route('meta.editor.ambilPekerjaan') }}" class="btn btn-light border btn-sm">
-                <i class="bi bi-arrow-left me-1"></i>
-                Kembali
-            </a>
+            <button type="button" id="btnAmbilPekerjaan" class="btn btn-primary btn-sm" disabled>
+                <i class="bi bi-clipboard-check me-1"></i>
+                Ambil Pekerjaan
+            </button>
         </div>
 
         {{-- FILTER --}}
@@ -38,18 +45,17 @@
                         <span class="input-group-text bg-white border-end-0 text-secondary">
                             <i class="bi bi-search"></i>
                         </span>
-                        <input type="text" class="form-control form-control-sm border-start-0 ps-0"
-                            id="filterCari" placeholder="No. pesanan / Produk / SKU / CS" autocomplete="off">
+                        <input type="text" class="form-control form-control-sm border-start-0 ps-0" id="filterCari"
+                            placeholder="No. pesanan / Produk / SKU / CS" autocomplete="off">
                     </div>
                 </div>
 
                 <div class="col-lg-3 col-md-6">
-                    <label for="filterCS" class="form-label small text-muted mb-1">CS</label>
-                    <select class="form-select form-select-sm" id="filterCS">
-                        <option value="">Semua CS</option>
-                        @foreach ($dataCS as $cs)
-                            <option value="{{ $cs->id }}">{{ $cs->name }}</option>
-                        @endforeach
+                    <label for="filterCustom" class="form-label small text-muted mb-1">Jenis Produk</label>
+                    <select class="form-select form-select-sm" id="filterCustom">
+                        <option value="">Semua Produk</option>
+                        <option value="custom">CUSTOM</option>
+                        <option value="non_custom">NON CUSTOM</option>
                     </select>
                 </div>
 
@@ -95,17 +101,14 @@
                                 <input type="checkbox" class="form-check-input" id="checkAll"
                                     aria-label="Pilih semua perproduk di halaman ini">
                             </th>
-                            <th class="py-2">TANGGAL</th>
+                            <th class="py-2">BATAS KIRIM</th>
                             <th class="py-2">NO. PESANAN</th>
                             <th class="py-2">PRODUK</th>
                             <th class="py-2">VARIASI</th>
                             <th class="py-2">SKU</th>
                             <th class="text-center py-2">QTY</th>
                             <th class="py-2">CS</th>
-                            <th class="py-2">
-                                <i class="bi bi-calendar2-week me-1"></i>
-                                BATAS KIRIM
-                            </th>
+                            <th class="py-2">JINIS</th>
                         </tr>
                     </thead>
                     <tbody></tbody>
@@ -121,16 +124,18 @@
         </div>
     </div>
 
-    <style>
-        #tableDataView tbody tr {
-            cursor: pointer;
-        }
+    @push('styles')
+        <style>
+            #tableDataView tbody tr {
+                cursor: pointer;
+            }
 
-        #tableDataView tbody .check-perproduk,
-        #checkAll {
-            cursor: pointer;
-        }
-    </style>
+            #tableDataView tbody .check-perproduk,
+            #checkAll {
+                cursor: pointer;
+            }
+        </style>
+    @endpush
 
     @push('scripts')
         <script>
@@ -182,9 +187,9 @@
 
                 function renderBatasKirim(data, type) {
                     if (!data) {
-                        return type === 'display'
-                            ? '<span class="text-muted"><i class="bi bi-calendar-x me-1"></i>-</span>'
-                            : '';
+                        return type === 'display' ?
+                            '<span class="text-muted"><i class="bi bi-calendar-x me-1"></i>-</span>' :
+                            '';
                     }
 
                     if (type !== 'display') return data;
@@ -230,13 +235,15 @@
                         bottomStart: null,
                         bottomEnd: null
                     },
-                    order: [[2, 'asc']],
+                    order: [
+                        [2, 'asc']
+                    ],
                     ajax: {
                         url: "{{ route('meta.editor.json', ['kategori' => $kategoriId]) }}",
                         type: 'GET',
                         data: function(d) {
                             setTableLoading(true);
-                            d.cs = $('#filterCS').val();
+                            d.custom = $('#filterCustom').val();
                             d.tanggal = $('#filterTanggal').val();
                             $tableError.addClass('d-none').text('');
                         },
@@ -247,8 +254,7 @@
                             );
                         }
                     },
-                    columns: [
-                        {
+                    columns: [{
                             data: 'id_per_produk',
                             name: 'id_per_produk',
                             searchable: false,
@@ -266,11 +272,12 @@
                             }
                         },
                         {
-                            data: 'tanggal',
-                            name: 'pesanan.tanggal',
+                            data: 'batas_kirim_at',
+                            name: 'batas_kirim_at',
                             searchable: false,
-                            orderable: false,
-                            className: 'px-2 py-2 text-nowrap'
+                            orderable: true,
+                            className: 'px-2 py-2 text-center',
+                            render: renderBatasKirim
                         },
                         {
                             data: 'no_pesanan',
@@ -311,12 +318,18 @@
                             className: 'px-2 py-2 text-capitalize'
                         },
                         {
-                            data: 'batas_kirim_at',
-                            name: 'batas_kirim_at',
+                            data: 'sku',
+                            name: 'sku',
                             searchable: false,
                             orderable: false,
-                            className: 'px-2 py-2',
-                            render: renderBatasKirim
+                            className: 'px-2 py-2 text-center',
+                            render: function(data, type, row) {
+                                const isCustom = (row.sku ?? '').trim().toUpperCase().endsWith('C');
+
+                                return isCustom ?
+                                    '<span class="badge bg-primary">CUSTOM</span>' :
+                                    '<span class="badge bg-success">NON CUSTOM</span>';
+                            }
                         }
                     ],
                     language: {
@@ -381,7 +394,7 @@
                     }, 350);
                 });
 
-                $('#filterCS, #filterTanggal').on('change', function() {
+                $('#filterCustom, #filterTanggal').on('change', function() {
                     clearTimeout(searchTimer);
                     table.search($('#filterCari').val()).draw();
                 });
@@ -396,17 +409,97 @@
                 $('#btnReset').on('click', function() {
                     clearTimeout(searchTimer);
                     $('#filterCari').val('');
-                    $('#filterCS').val('');
+                    $('#filterCustom').val('');
                     $('#filterTanggal').val('');
                     $('#filterLimit').val('10');
                     table.search('')
                         .page.len(10)
-                        .order([[2, 'asc']])
+                        .order([
+                            [2, 'asc']
+                        ])
                         .draw();
                 });
 
                 $('#paginationTable').on('click', '.page-link[data-page]', function() {
                     table.page(Number($(this).attr('data-page'))).draw('page');
+                });
+
+                function updateSelectionState() {
+                    const $checks = $table.find('tbody .check-perproduk');
+                    const total = $checks.length;
+                    const checked = $checks.filter(':checked').length;
+                    const $checkAll = $('#checkAll');
+
+                    $checkAll.prop('checked', total > 0 && checked === total);
+                    $checkAll.prop('indeterminate', checked > 0 && checked < total);
+                    $checkAll.attr('aria-checked', checked === total && total > 0 ? 'true' : 'false');
+                    $('#btnAmbilPekerjaan').prop('disabled', selectedPerprodukIds.size === 0);
+                }
+
+                // AMBIL PEKERJAAN
+                $('#btnAmbilPekerjaan').on('click', function() {
+                    const idPerproduk = Array.from(selectedPerprodukIds);
+                    if (idPerproduk.length === 0) return;
+
+                    const $btn = $(this);
+
+                    Swal.fire({
+                        title: 'Ambil Pekerjaan?',
+                        text: `Anda akan mengambil ${idPerproduk.length} perproduk.`,
+                        icon: 'question',
+                        showCancelButton: true,
+                        confirmButtonColor: '#0d6efd',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: 'Ya, Ambil Pekerjaan',
+                        cancelButtonText: 'Batal',
+                        reverseButtons: true
+                    }).then((result) => {
+                        if (!result.isConfirmed) return;
+
+                        $btn.prop('disabled', true);
+
+                        $.ajax({
+                            url: "{{ route('meta.editor.simpanPekerjaan') }}",
+                            type: 'POST',
+                            data: {
+                                _token: "{{ csrf_token() }}",
+                                id_per_produk: idPerproduk
+                            },
+                            beforeSend: function() {
+                                Swal.fire({
+                                    title: 'Memproses...',
+                                    text: 'Sedang mengambil pekerjaan.',
+                                    allowOutsideClick: false,
+                                    allowEscapeKey: false,
+                                    didOpen: () => Swal.showLoading()
+                                });
+                            },
+                            success: function(response) {
+                                Swal.fire({
+                                    icon: response.success ? 'success' : 'warning',
+                                    title: response.success ? 'Berhasil!' :
+                                        'Perhatian!',
+                                    text: response.message,
+                                    confirmButtonColor: '#0d6efd'
+                                });
+
+                                selectedPerprodukIds.clear();
+                                table.ajax.reload(null, false);
+                            },
+                            error: function(xhr) {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal!',
+                                    text: xhr.responseJSON?.message ||
+                                        'Gagal mengambil pekerjaan.',
+                                    confirmButtonColor: '#0d6efd'
+                                });
+                            },
+                            complete: function() {
+                                updateSelectionState();
+                            }
+                        });
+                    });
                 });
             });
         </script>

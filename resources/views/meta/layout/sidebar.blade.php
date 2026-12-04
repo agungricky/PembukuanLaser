@@ -28,223 +28,225 @@
         {{-- MENU ADVERTISER --}}
         @if ($isAdvertiser)
             {{-- DASHBOARD --}}
-            <a href="{{ route('advertiser.dashboard') }}" class="{{ request()->routeIs('advertiser.dashboard') ? 'active' : '' }}">
+            <a href="{{ route('advertiser.dashboard') }}"
+                class="{{ request()->routeIs('advertiser.dashboard') ? 'active' : '' }}">
                 <i class="bi bi-grid ic"></i>
                 <span>Dashboard</span>
             </a>
 
             {{-- LEAD & SPEND --}}
-            <a href="{{ route('advertiser.lead.index') }}" class="{{ request()->routeIs('advertiser.lead.*') ? 'active' : '' }}">
+            <a href="{{ route('advertiser.lead.index') }}"
+                class="{{ request()->routeIs('advertiser.lead.*') ? 'active' : '' }}">
                 <i class="bi bi-clipboard-data ic"></i>
                 <span>Lead & Spend</span>
             </a>
 
             {{-- DANA IKLAN --}}
-            <a href="{{ route('advertiser.dana-iklan.index') }}" class="{{ request()->routeIs('advertiser.dana-iklan.*') ? 'active' : '' }}">
+            <a href="{{ route('advertiser.dana-iklan.index') }}"
+                class="{{ request()->routeIs('advertiser.dana-iklan.*') ? 'active' : '' }}">
                 <i class="bi bi-wallet2 ic"></i>
                 <span>Dana Iklan</span>
             </a>
 
             {{-- PERFORMA CUSTOMER SERVICE --}}
-            <a href="{{ route('advertiser.performa-cs.index') }}" class="{{ request()->routeIs('advertiser.performa-cs.*') ? 'active' : '' }}">
+            <a href="{{ route('advertiser.performa-cs.index') }}"
+                class="{{ request()->routeIs('advertiser.performa-cs.*') ? 'active' : '' }}">
                 <i class="bi bi-people ic"></i>
                 <span>Performa CS</span>
             </a>
 
             {{-- PERFORMA PRODUK --}}
-            <a href="{{ route('advertiser.performa-produk.index') }}" class="{{ request()->routeIs('advertiser.performa-produk.*') ? 'active' : '' }}">
+            <a href="{{ route('advertiser.performa-produk.index') }}"
+                class="{{ request()->routeIs('advertiser.performa-produk.*') ? 'active' : '' }}">
                 <i class="bi bi-box-seam ic"></i>
                 <span>Performa Produk</span>
             </a>
 
             {{-- RINGKASAN META --}}
-            <a href="{{ route('advertiser.ringkasan.index') }}" class="{{ request()->routeIs('advertiser.ringkasan.*') ? 'active' : '' }}">
+            <a href="{{ route('advertiser.ringkasan.index') }}"
+                class="{{ request()->routeIs('advertiser.ringkasan.*') ? 'active' : '' }}">
                 <i class="bi bi-bar-chart-line ic"></i>
                 <span>Ringkasan META</span>
             </a>
         @else
+            {{-- MENU ADMIN LOGISTIK --}}
+            {{-- DASHBOARD --}}
+            <a href="/meta" class="{{ request()->is('meta') ? 'active' : '' }}">
+                <i class="bi bi-grid ic"></i>
+                <span>Dashboard</span>
+            </a>
 
-        {{-- MENU ADMIN LOGISTIK --}}
-        {{-- DASHBOARD --}}
-        <a href="/meta" class="{{ request()->is('meta') ? 'active' : '' }}">
-            <i class="bi bi-grid ic"></i>
-            <span>Dashboard</span>
-        </a>
+            {{-- KELOLA PESANAN --}}
+            <div class="nav-group {{ $pesananMenuActive ? 'open has-active' : '' }}">
+                <button type="button" class="nav-toggle" aria-expanded="{{ $pesananMenuActive ? 'true' : 'false' }}">
+                    <i class="bi bi-list-ul ic"></i>
+                    <span>Kelola Pesanan</span>
+                    <i class="bi bi-chevron-down nav-arrow"></i>
+                </button>
 
-        {{-- KELOLA PESANAN --}}
-        <div class="nav-group {{ $pesananMenuActive ? 'open has-active' : '' }}">
-            <button type="button" class="nav-toggle" aria-expanded="{{ $pesananMenuActive ? 'true' : 'false' }}">
-                <i class="bi bi-list-ul ic"></i>
-                <span>Kelola Pesanan</span>
-                <i class="bi bi-chevron-down nav-arrow"></i>
-            </button>
+                <div class="nav-submenu">
+                    <div class="nav-submenu-inner">
+                        <a href="{{ route('meta.pesanan', 'all') }}"
+                            class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'all' ? 'active' : '' }}">
+                            Semua Pesanan
+                        </a>
 
-            <div class="nav-submenu">
-                <div class="nav-submenu-inner">
-                    <a href="{{ route('meta.pesanan', 'all') }}"
-                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'all' ? 'active' : '' }}">
-                        Semua Pesanan
-                    </a>
+                        <a href="{{ route('meta.pesanan', 'proses') }}"
+                            class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'proses' ? 'active' : '' }}">
+                            Pesanan Proses
+                        </a>
 
-                    <a href="{{ route('meta.pesanan', 'proses') }}"
-                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'proses' ? 'active' : '' }}">
-                        Pesanan Proses
-                    </a>
+                        <a href="{{ route('meta.pesanan', 'kirim') }}"
+                            class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'kirim' ? 'active' : '' }}">
+                            Pesanan Dikirim
+                        </a>
 
-                    <a href="{{ route('meta.pesanan', 'kirim') }}"
-                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'kirim' ? 'active' : '' }}">
-                        Pesanan Dikirim
-                    </a>
+                        <a href="{{ route('meta.pesanan', 'selesai') }}"
+                            class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'selesai' ? 'active' : '' }}">
+                            Pesanan Diterima
+                        </a>
 
-                    <a href="{{ route('meta.pesanan', 'selesai') }}"
-                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'selesai' ? 'active' : '' }}">
-                        Pesanan Diterima
-                    </a>
+                        <a href="{{ route('meta.pesanan', 'batal') }}"
+                            class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'batal' ? 'active' : '' }}">
+                            Batal / Retur
+                        </a>
 
-                    <a href="{{ route('meta.pesanan', 'batal') }}"
-                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'batal' ? 'active' : '' }}">
-                        Batal / Retur
-                    </a>
+                        <a href="{{ route('meta.pesanan', 'ceking') }}"
+                            class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'ceking' ? 'active' : '' }}">
+                            Pesanan Cek
+                        </a>
 
-                    <a href="{{ route('meta.pesanan', 'ceking') }}"
-                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'ceking' ? 'active' : '' }}">
-                        Pesanan Cek
-                    </a>
-
-                    <a href="{{ route('meta.pesanan', 'urgent') }}" class="bg-danger text-white">
-                        URGENT
-                    </a>
+                        <a href="{{ route('meta.pesanan', 'urgent') }}" class="bg-danger text-white">
+                            URGENT
+                        </a>
+                    </div>
                 </div>
+
             </div>
 
-        </div>
+            {{-- EDITOR --}}
+            <div class="nav-group {{ $editorMenuActive ? 'open has-active' : '' }}">
+                <button type="button" class="nav-toggle" aria-expanded="{{ $editorMenuActive ? 'true' : 'false' }}">
+                    <i class="bi bi-pencil-square ic"></i>
+                    <span>Editor</span>
+                    <i class="bi bi-chevron-down nav-arrow"></i>
+                </button>
 
-        {{-- EDITOR --}}
-        <div class="nav-group {{ $editorMenuActive ? 'open has-active' : '' }}">
-            <button type="button" class="nav-toggle" aria-expanded="{{ $editorMenuActive ? 'true' : 'false' }}">
-                <i class="bi bi-pencil-square ic"></i>
-                <span>Editor</span>
-                <i class="bi bi-chevron-down nav-arrow"></i>
-            </button>
+                <div class="nav-submenu">
+                    <div class="nav-submenu-inner">
+                        <a href="{{ route('meta.editor.ambilPekerjaan') }}"
+                            class="{{ request()->routeIs('meta.editor.ambilPekerjaan') ? 'active' : '' }}">
+                            Ambil Pekerjaan
+                        </a>
+                        <a href=""
+                            class="{{ request()->routeIs('meta.editor') && request()->route('kondisi') === 'proses' ? 'active' : '' }}">
+                            Sedang Diedit
+                        </a>
+                        <a href=""
+                            class="{{ request()->routeIs('meta.editor') && request()->route('kondisi') === 'selesai' ? 'active' : '' }}">
+                            Selesai Diedit
+                        </a>
 
-            <div class="nav-submenu">
-                <div class="nav-submenu-inner">
-                    <a href="{{ route('meta.editor.ambilPekerjaan') }}"
-                        class="{{ request()->routeIs('meta.editor.ambilPekerjaan') ? 'active' : '' }}">
-                        Ambil Pekerjaan
-                    </a>
-                    <a href=""
-                        class="{{ request()->routeIs('meta.editor') && request()->route('kondisi') === 'proses' ? 'active' : '' }}">
-                        Sedang Diedit
-                    </a>
-                    <a href=""
-                        class="{{ request()->routeIs('meta.editor') && request()->route('kondisi') === 'selesai' ? 'active' : '' }}">
-                        Selesai Diedit
-                    </a>
-
+                    </div>
                 </div>
+
             </div>
 
-        </div>
+            {{-- BUAT RESI --}}
+            <div class="nav-group {{ $resiMenuActive ? 'open has-active' : '' }}">
+                <button type="button" class="nav-toggle" aria-expanded="{{ $resiMenuActive ? 'true' : 'false' }}">
+                    <i class="bi bi-printer ic"></i>
+                    <span>Buat Resi</span>
+                    <i class="bi bi-chevron-down nav-arrow"></i>
+                </button>
 
-        {{-- BUAT RESI --}}
-        <div class="nav-group {{ $resiMenuActive ? 'open has-active' : '' }}">
-            <button type="button" class="nav-toggle" aria-expanded="{{ $resiMenuActive ? 'true' : 'false' }}">
-                <i class="bi bi-printer ic"></i>
-                <span>Buat Resi</span>
-                <i class="bi bi-chevron-down nav-arrow"></i>
-            </button>
-
-            <div class="nav-submenu">
-                <div class="nav-submenu-inner">
-                    <a href="{{ route('meta.pengajuan-resi') }}"
-                        class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'pengajuan-resi' ? 'active' : '' }}">
-                        Perlu Resi
-                    </a>
-                    <a href="/meta/resi/riwayat" class="{{ request()->is('meta/resi/riwayat') ? 'active' : '' }}">
-                        Sedang Pengajuan
-                    </a>
-                    <a href="/meta/resi/riwayat" class="{{ request()->is('meta/resi/riwayat') ? 'active' : '' }}">
-                        Cetak Resi
-                    </a>
+                <div class="nav-submenu">
+                    <div class="nav-submenu-inner">
+                        <a href="{{ route('meta.pengajuan-resi') }}"
+                            class="{{ Request::routeIs('meta.pesanan') && Request::route('proses') == 'pengajuan-resi' ? 'active' : '' }}">
+                            Perlu Resi
+                        </a>
+                        <a href="/meta/resi/riwayat" class="{{ request()->is('meta/resi/riwayat') ? 'active' : '' }}">
+                            Sedang Pengajuan
+                        </a>
+                        <a href="/meta/resi/riwayat" class="{{ request()->is('meta/resi/riwayat') ? 'active' : '' }}">
+                            Cetak Resi
+                        </a>
+                    </div>
                 </div>
+
             </div>
 
-        </div>
+            {{-- MONITORING PACKING --}}
+            <div class="nav-group {{ $packingMenuActive ? 'open has-active' : '' }}">
 
-        {{-- MONITORING PACKING --}}
-        <div class="nav-group {{ $packingMenuActive ? 'open has-active' : '' }}">
+                <button type="button" class="nav-toggle" aria-expanded="{{ $packingMenuActive ? 'true' : 'false' }}">
+                    <i class="bi bi-box-seam ic"></i>
+                    <span>Monitoring Packing</span>
+                    <i class="bi bi-chevron-down nav-arrow"></i>
+                </button>
 
-            <button type="button" class="nav-toggle" aria-expanded="{{ $packingMenuActive ? 'true' : 'false' }}">
-                <i class="bi bi-box-seam ic"></i>
-                <span>Monitoring Packing</span>
-                <i class="bi bi-chevron-down nav-arrow"></i>
-            </button>
+                <div class="nav-submenu">
+                    <div class="nav-submenu-inner">
 
-            <div class="nav-submenu">
-                <div class="nav-submenu-inner">
+                        <a href="/meta/packing" class="{{ request()->is('meta/packing') ? 'active' : '' }}">
+                            Antrean Packing
+                        </a>
 
-                    <a href="/meta/packing" class="{{ request()->is('meta/packing') ? 'active' : '' }}">
-                        Antrean Packing
-                    </a>
+                        <a href="/meta/packing/siap-kirim"
+                            class="{{ request()->is('meta/packing/siap-kirim') ? 'active' : '' }}">
+                            Siap Dikirim
+                        </a>
 
-                    <a href="/meta/packing/siap-kirim"
-                        class="{{ request()->is('meta/packing/siap-kirim') ? 'active' : '' }}">
-                        Siap Dikirim
-                    </a>
-
+                    </div>
                 </div>
+
             </div>
 
-        </div>
+            {{-- PENGIRIMAN --}}
+            <div class="nav-group {{ $shippingMenuActive ? 'open has-active' : '' }}">
 
-        {{-- PENGIRIMAN --}}
-        <div class="nav-group {{ $shippingMenuActive ? 'open has-active' : '' }}">
+                <button type="button" class="nav-toggle" aria-expanded="{{ $shippingMenuActive ? 'true' : 'false' }}">
+                    <i class="bi bi-truck ic"></i>
+                    <span>Pengiriman</span>
+                    <i class="bi bi-chevron-down nav-arrow"></i>
+                </button>
 
-            <button type="button" class="nav-toggle" aria-expanded="{{ $shippingMenuActive ? 'true' : 'false' }}">
-                <i class="bi bi-truck ic"></i>
-                <span>Pengiriman</span>
-                <i class="bi bi-chevron-down nav-arrow"></i>
-            </button>
+                <div class="nav-submenu">
+                    <div class="nav-submenu-inner">
 
-            <div class="nav-submenu">
-                <div class="nav-submenu-inner">
+                        <a href="/meta/shipping" class="{{ request()->is('meta/shipping') ? 'active' : '' }}">
+                            Dalam Pengiriman
+                        </a>
 
-                    <a href="/meta/shipping" class="{{ request()->is('meta/shipping') ? 'active' : '' }}">
-                        Dalam Pengiriman
-                    </a>
+                        <a href="/meta/shipping/selesai"
+                            class="{{ request()->is('meta/shipping/selesai') ? 'active' : '' }}">
+                            Pesanan Selesai
+                        </a>
 
-                    <a href="/meta/shipping/selesai"
-                        class="{{ request()->is('meta/shipping/selesai') ? 'active' : '' }}">
-                        Pesanan Selesai
-                    </a>
+                        <a href="/meta/shipping/gagal"
+                            class="{{ request()->is('meta/shipping/gagal') ? 'active' : '' }}">
+                            Pengiriman Gagal
+                        </a>
 
-                    <a href="/meta/shipping/gagal" class="{{ request()->is('meta/shipping/gagal') ? 'active' : '' }}">
-                        Pengiriman Gagal
-                    </a>
+                        <a href="/meta/shipping/pengembalian"
+                            class="{{ request()->is('meta/shipping/pengembalian') ? 'active' : '' }}">
+                            Pengembalian
+                        </a>
 
-                    <a href="/meta/shipping/pengembalian"
-                        class="{{ request()->is('meta/shipping/pengembalian') ? 'active' : '' }}">
-                        Pengembalian
-                    </a>
-
+                    </div>
                 </div>
+
             </div>
 
-        </div>
+            {{-- PROFIL --}}
+            <a href="/meta/profile" class="{{ request()->is('meta/profile*') ? 'active' : '' }}">
 
-        {{-- PROFIL --}}
-        <a href="/meta/profile" class="{{ request()->is('meta/profile*') ? 'active' : '' }}">
+                <i class="bi bi-person-circle ic"></i>
+                <span>Profil</span>
 
-            <i class="bi bi-person-circle ic"></i>
-            <span>Profil</span>
-
-        </a>
-<<<<<<< HEAD
-=======
-
+            </a>
         @endif
->>>>>>> ChatApi
     </nav>
 
     {{-- FOOTER --}}

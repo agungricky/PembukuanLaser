@@ -19,9 +19,12 @@ class PesananPerProduk extends Model
         'hpp',
         'harga',
         'sku',
+        'custom',
         'status_pesanan',
         'mutasi_stok_id',
-        'catatan'
+        'catatan',
+        'editor_id',
+        'pengerjaan_editor_at'
     ];
 
     protected $casts = [

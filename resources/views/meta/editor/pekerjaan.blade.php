@@ -11,7 +11,6 @@
             </div>
         </div>
     </div>
-
     <div class="bg-white border rounded-3 p-3 mb-3">
         <div class="row align-items-center g-3">
             <div class="col-6">
@@ -81,6 +80,7 @@
             </div>
         @endforelse
     </div>
+
     @push('styles')
         <style>
             .kategori-card {
