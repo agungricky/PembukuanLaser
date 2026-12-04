@@ -3,7 +3,6 @@
 namespace App\Services\Pesanan;
 
 use App\Models\Pesanan;
-use Illuminate\Http\Request;
 use Yajra\DataTables\Facades\DataTables;
 use Carbon\Carbon;
 
@@ -25,8 +24,11 @@ class PesananWebService
         ])
             ->where('platform', 'meta')
             ->where('tanggal', '>=', now()->subMonths(6)->startOfDay())
-            ->when($proses !== 'all', function ($query) use ($proses) {
+            ->when(!in_array($proses, ['all', 'ceking']), function ($query) use ($proses) {
                 $query->where('status', $proses);
+            })
+            ->when($proses === 'ceking', function ($query) {
+                $query->where('status_cek', 1);
             })
             ->orderBy('tanggal', $proses === 'all' ? 'asc' : 'desc');
 
@@ -61,6 +63,45 @@ class PesananWebService
                 return $row->tanggal
                     ? Carbon::parse($row->tanggal)->format('d/m/Y')
                     : '-';
+            })
+            ->rawColumns(['kurir'])
+            ->make(true);
+    }
+
+    public function urgent()
+    {
+        $pesanan = Pesanan::with([
+            'user',
+            'pesanan_per_produk.produk'
+        ])
+            ->where('platform', 'meta')
+            ->where('status', 'proses')
+            ->where('batas_kirim_at', '<=', now()->addDays(3)->endOfDay())
+            ->orderByRaw('no_resi IS NULL DESC')
+            ->orderBy('batas_kirim_at', 'asc');
+
+        return DataTables::eloquent($pesanan)
+            ->addIndexColumn()
+            ->filter(function ($query) {
+                $keyword = request()->input('search.value');
+                $tanggal = request()->input('tanggal');
+
+                if (filled($keyword)) {
+                    $query->where(function ($q) use ($keyword) {
+                        $q->where('no_pesanan', 'like', "%{$keyword}%")
+                            ->orWhere('no_resi', 'like', "%{$keyword}%")
+                            ->orWhereHas('user', function ($userQuery) use ($keyword) {
+                                $userQuery->where('name', 'like', "%{$keyword}%");
+                            });
+                    });
+                }
+
+                if (filled($tanggal)) {
+                    $query->whereDate('tanggal', $tanggal);
+                }
+            })
+            ->editColumn('tanggal', function ($row) {
+                return $row->tanggal ? Carbon::parse($row->tanggal)->format('d/m/Y') : '-';
             })
             ->rawColumns(['kurir'])
             ->make(true);

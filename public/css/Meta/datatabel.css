@@ -3,6 +3,15 @@
     min-height: 220px;
 }
 
+/* Ukuran teks tabel pesanan Meta */
+.meta-table-wrap #tableDataView {
+    font-size: 13px;
+}
+
+.meta-table-wrap #tableDataView thead tr.small {
+    font-size: 14px !important;
+}
+
 .meta-table-loading {
     position: absolute;
     inset: 0;

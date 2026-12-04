@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EditorController;
+use App\Http\Controllers\EditorMetaController;
 use App\Http\Controllers\GudangController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IklanController;
@@ -321,16 +322,40 @@ Route::middleware(['web', 'auth'])->group(function () {
             // Halaman pesanan
             Route::get('/pesanan/{proses}', 'pesananView')->name('pesanan');
             Route::get('/pesanan/{proses}/json', 'pesanan')->name('pesanan.json');
+            Route::get('/urgent/json', 'urgent')->name('urgent.json');
 
-            Route::get('/pengajuan-resi','pengajuanResi')->name('pengajuan-resi');
-            Route::get('/pengajuan-resi/json','pengajuanResi_json')->name('pengajuan-resi.json');
-
+            Route::get('/pengajuan-resi', 'pengajuanResi')->name('pengajuan-resi');
+            Route::get('/pengajuan-resi/json', 'pengajuanResi_json')->name('pengajuan-resi.json');
 
             // Route::get('/orders', 'orders')->name('orders');
             // Route::get('/resi', 'resi')->name('resi');
             // Route::get('/packing', 'packing')->name('packing');
             // Route::get('/shipping', 'shipping')->name('shipping');
             // Route::get('/profile', 'profile')->name('profile');
+        });
+
+        Route::prefix('meta/editor')->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
+            // Halaman Editor
+            Route::get('/', 'index')->name('ambilPekerjaan');
+            Route::get('/{kategori}', 'datapesanan')->name('json');
+
+            Route::post('/ambil-pekerjaan', 'ambilPekerjaan')->name('ambil-pekerjaan');
+
+
+            Route::get('/pekerjaan/{kategori}', 'pekerjaan')
+                ->whereNumber('kategori')->name('pekerjaan');
+
+            Route::get('/json/{kategori}', 'datapesanan')
+                ->whereNumber('kategori')->name('json');
+
+
+                Route::get('/belum', 'belum')->name('belum');
+        Route::get('/pekerjaan/{kategori}', 'pekerjaan')
+            ->whereNumber('kategori')->name('pekerjaan');
+        Route::get('/json/{kategori}', 'datapesanan')
+            ->whereNumber('kategori')->name('json');
+        Route::post('/ambil-pekerjaan', 'ambilPekerjaan')
+            ->name('ambil-pekerjaan');
         });
     });
 });

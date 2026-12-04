@@ -59,10 +59,14 @@ class MetaController extends Controller
     public function pesananView(string $proses)
     {
         $dataCS = User::where('role', 'cs')->get();
-
         return match ($proses) {
             'all' => view('meta.pesanan.semua_pesanan', compact('proses', 'dataCS')),
-            'proses' => view('meta.pesanan.pesanan_proses', compact('proses', 'dataCS')),
+            'proses' => view('meta.pesanan.proses', compact('proses', 'dataCS')),
+            'kirim' => view('meta.pesanan.kirim', compact('proses', 'dataCS')),
+            'selesai' => view('meta.pesanan.diterima', compact('proses', 'dataCS')),
+            'batal' => view('meta.pesanan.batal', compact('proses', 'dataCS')),
+            'ceking' => view('meta.pesanan.cek', compact('proses', 'dataCS')),
+            'urgent' => view('meta.pesanan.urgent', compact('proses', 'dataCS')),
             default => abort(404),
         };
     }
@@ -70,6 +74,10 @@ class MetaController extends Controller
     public function pesanan(string $proses)
     {
         return $this->pesananWebService->getPesanan($proses);
+    }
+
+    public function urgent(){
+        return $this->pesananWebService->urgent();
     }
 
     public function pengajuanResi()
