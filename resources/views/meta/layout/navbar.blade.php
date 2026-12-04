@@ -10,16 +10,21 @@
             aria-controls="avatarDropdown">
 
             <span class="avatar-initial">
-                {{ Str::upper(Str::substr($dataLogin->name, 0, 2)) }}
+                {{ Str::upper(Str::substr(auth()->user()->name, 0, 2)) }}
             </span>
 
             <span class="avatar-info">
 
                 <span class="avatar-name">
-                    {{ $dataLogin->name }}
+                    {{ auth()->user()->name }}
                 </span>
 
-                <small>ADMIN LOGISTIK</small>
+                {{-- ROLE PENGGUNA --}}
+                <small>
+                    {{ request()->routeIs('advertiser.*')
+                        ? 'ADVERTISER'
+                        : 'ADMIN LOGISTIK' }}
+                </small>
 
             </span>
 
@@ -47,7 +52,6 @@
     </div>
 
 </header>
-
 
 <style>
     /* =====================================
