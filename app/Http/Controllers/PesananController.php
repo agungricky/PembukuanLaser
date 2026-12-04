@@ -965,8 +965,7 @@ class PesananController extends Controller
 
                     if (
                         $skuEditor !== '' &&
-                        str_starts_with($skuEditor, 'PLT') &&
-                        $skuEditor !== 'PLT028C'
+                        str_starts_with($skuEditor, 'PLT')
                     ) {
                         $platItemIds[] = (int) $idPerProduk;
                     }

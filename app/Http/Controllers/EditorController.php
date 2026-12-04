@@ -303,7 +303,6 @@ class EditorController extends Controller
 
                     $adaPending = EditorPartItem::where('editor_part_id', $lockedPart->id)
                         ->where('status', 'pending')
-                        ->whereRaw("UPPER(TRIM(sku)) <> 'PLT028C'")
                         ->exists();
 
                     if (! $adaPending) {
@@ -327,7 +326,6 @@ class EditorController extends Controller
             $part->load([
                 'items' => function ($q) {
                     $q->where('status', 'pending')
-                        ->whereRaw("UPPER(TRIM(sku)) <> 'PLT028C'")
                         ->orderBy('urutan');
                 },
                 'items.item.pesanan',
@@ -770,23 +768,6 @@ class EditorController extends Controller
                                 return;
                             }
 
-                            $skuItem = mb_strtoupper(trim((string) $partItem->sku));
-                            if ($skuItem === 'PLT028C') {
-                                EditorRequest::where('id_per_produk', $idPerProduk)
-                                    ->whereNull('locked_at')
-                                    ->delete();
-
-                                $partItem->update([
-                                    'status' => 'skipped',
-                                    'jumlah_final' => null,
-                                    'processed_at' => now(),
-                                ]);
-
-                                $jumlahDilewati++;
-
-                                return;
-                            }
-
                             $status = $rows[0]['status_request'];
                             if ($status === 'batal') {
                                 $pesanan = PesananPerProduk::where('id_per_produk', $idPerProduk)->first();
@@ -977,13 +958,6 @@ class EditorController extends Controller
                             'jumlah_final' => null,
                             'processed_at' => now(),
                         ]);
-
-                        $skuPending = mb_strtoupper(trim((string) $pending->sku));
-                        if ($skuPending === 'PLT028C') {
-                            $jumlahDilewati++;
-
-                            continue;
-                        }
 
                         $hasilAlih = $partService->alokasikanKeAntrianBerikutnya(
                             [(int) $pending->id_per_produk],
@@ -1535,7 +1509,6 @@ class EditorController extends Controller
             ->whereIn('er.status_request',
                 ['normal', 'random']
             )
-            ->whereRaw("UPPER(TRIM(pp.sku)) <> 'PLT028C'")
             ->select([
                 'er.id',
                 'er.id_per_produk',
