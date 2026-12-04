@@ -1,3 +1,7 @@
+{{-- IDENTIFIKASI HALAMAN ADVERTISER --}}
+@php
+    $isAdvertiser = request()->routeIs('advertiser.*');
+@endphp
 <aside class="sidebar">
     {{-- BRAND --}}
     <div class="brand">
@@ -5,7 +9,9 @@
 
         <div>
             <b>LASER CUSTOM KEDIRI</b>
-            <small>META · Admin Logistik</small>
+            <small>
+                META · {{ $isAdvertiser ? 'Advertiser' : 'Admin Logistik' }}
+            </small>
         </div>
     </div>
 
@@ -19,6 +25,46 @@
     @endphp
 
     <nav class="nav" id="nav">
+        {{-- MENU ADVERTISER --}}
+        @if ($isAdvertiser)
+            {{-- DASHBOARD --}}
+            <a href="{{ route('advertiser.dashboard') }}" class="{{ request()->routeIs('advertiser.dashboard') ? 'active' : '' }}">
+                <i class="bi bi-grid ic"></i>
+                <span>Dashboard</span>
+            </a>
+
+            {{-- LEAD & SPEND --}}
+            <a href="{{ route('advertiser.lead.index') }}" class="{{ request()->routeIs('advertiser.lead.*') ? 'active' : '' }}">
+                <i class="bi bi-clipboard-data ic"></i>
+                <span>Lead & Spend</span>
+            </a>
+
+            {{-- DANA IKLAN --}}
+            <a href="{{ route('advertiser.dana-iklan.index') }}" class="{{ request()->routeIs('advertiser.dana-iklan.*') ? 'active' : '' }}">
+                <i class="bi bi-wallet2 ic"></i>
+                <span>Dana Iklan</span>
+            </a>
+
+            {{-- PERFORMA CUSTOMER SERVICE --}}
+            <a href="{{ route('advertiser.performa-cs.index') }}" class="{{ request()->routeIs('advertiser.performa-cs.*') ? 'active' : '' }}">
+                <i class="bi bi-people ic"></i>
+                <span>Performa CS</span>
+            </a>
+
+            {{-- PERFORMA PRODUK --}}
+            <a href="{{ route('advertiser.performa-produk.index') }}" class="{{ request()->routeIs('advertiser.performa-produk.*') ? 'active' : '' }}">
+                <i class="bi bi-box-seam ic"></i>
+                <span>Performa Produk</span>
+            </a>
+
+            {{-- RINGKASAN META --}}
+            <a href="{{ route('advertiser.ringkasan.index') }}" class="{{ request()->routeIs('advertiser.ringkasan.*') ? 'active' : '' }}">
+                <i class="bi bi-bar-chart-line ic"></i>
+                <span>Ringkasan META</span>
+            </a>
+        @else
+
+        {{-- MENU ADMIN LOGISTIK --}}
         {{-- DASHBOARD --}}
         <a href="/meta" class="{{ request()->is('meta') ? 'active' : '' }}">
             <i class="bi bi-grid ic"></i>
@@ -194,12 +240,19 @@
             <span>Profil</span>
 
         </a>
+<<<<<<< HEAD
+=======
+
+        @endif
+>>>>>>> ChatApi
     </nav>
 
     {{-- FOOTER --}}
     <div class="sfoot">
         <div>LASER CUSTOM KEDIRI</div>
-        <div>META · ADMIN LOGISTIK</div>
+        <div>
+            META · {{ $isAdvertiser ? 'ADVERTISER' : 'ADMIN LOGISTIK' }}
+        </div>
     </div>
 </aside>
 

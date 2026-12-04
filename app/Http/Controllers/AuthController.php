@@ -61,6 +61,12 @@ class AuthController extends Controller
             ])->onlyInput('name');
         }
 
+        if (!$userLogin->aktif) {
+            return back()->withErrors([
+                'name' => 'Akun Anda sudah dinonaktifkan.',
+            ])->onlyInput('name');
+        }
+
         Auth::login($userLogin);
         $request->session()->regenerate();
         RateLimiter::clear($throttleKey);
@@ -81,6 +87,7 @@ class AuthController extends Controller
         if ($user->platform === 'meta') {
             return match ($user->role) {
                 'pegawai' => redirect()->intended('/meta'),
+                'advertiser' => redirect()->route('advertiser.dashboard'),
                 'developer' => $this->redirectDeveloper($request),
                 default => abort(403),
             };

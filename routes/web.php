@@ -26,6 +26,12 @@ use App\Http\Controllers\ResiImportController;
 use App\Http\Controllers\SkuController;
 use App\Http\Controllers\TokoController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\Advertiser\DashboardController as AdvertiserDashboardController;
+use App\Http\Controllers\Advertiser\LeadController as AdvertiserLeadController;
+use App\Http\Controllers\Advertiser\DanaIklanController as AdvertiserDanaIklanController;
+use App\Http\Controllers\Advertiser\PerformaCSController as AdvertiserPerformaCSController;
+use App\Http\Controllers\Advertiser\PerformaProdukController as AdvertiserPerformaProdukController;
+use App\Http\Controllers\Advertiser\RingkasanController as AdvertiserRingkasanController;
 use App\Services\Api\DeveloperTrialToken as ApiDeveloperTrialToken;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
@@ -33,7 +39,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use App\Support\ApiDocsOverview;
 
-Route::middleware(['web', 'auth'])->group(function () {
+Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
 
     Route::get('/user/{role}', [UserController::class, 'datauser'])->name('user.data');
 
@@ -310,10 +316,14 @@ Route::middleware(['web', 'auth'])->group(function () {
         })->name('docs.logout');
     });
 
-    // ===================== Admin Meta ===================== //
-    Route::middleware(['auth', 'role:pegawai'])->group(function () {
-        Route::prefix('meta')->controller(MetaController::class)->name('meta.')->group(function () {
-            Route::get('/', 'index')->name('index');
+    // ===================== ADMIN META ===================== //
+
+    Route::middleware(['auth', 'role:pegawai'])
+        ->prefix('meta')
+        ->controller(MetaController::class)
+        ->name('meta.')
+        ->group(function () {
+
             Route::get('/', 'dashboard')->name('dashboard');
 
             // Rincian 
@@ -327,11 +337,6 @@ Route::middleware(['web', 'auth'])->group(function () {
             Route::get('/pengajuan-resi', 'pengajuanResi')->name('pengajuan-resi');
             Route::get('/pengajuan-resi/json', 'pengajuanResi_json')->name('pengajuan-resi.json');
 
-            // Route::get('/orders', 'orders')->name('orders');
-            // Route::get('/resi', 'resi')->name('resi');
-            // Route::get('/packing', 'packing')->name('packing');
-            // Route::get('/shipping', 'shipping')->name('shipping');
-            // Route::get('/profile', 'profile')->name('profile');
         });
 
         Route::prefix('meta/editor')->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
@@ -357,6 +362,167 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::post('/ambil-pekerjaan', 'ambilPekerjaan')
             ->name('ambil-pekerjaan');
         });
+    // ===================== ADVERTISER META ===================== //
+
+    Route::middleware(['auth', 'role:advertiser'])
+        ->prefix('advertiser')
+        ->name('advertiser.')
+        ->group(function () {
+
+            // DASHBOARD ADVERTISER
+            Route::get('/', [AdvertiserDashboardController::class, 'index'])
+                ->name('dashboard');
+
+            // DATA DASHBOARD ADVERTISER
+            Route::get('/data', [AdvertiserDashboardController::class, 'data'])
+                ->name('dashboard.data');
+
+            Route::prefix('lead')
+                ->controller(AdvertiserLeadController::class)
+                ->name('lead.')
+                ->group(function () {
+
+                    Route::get('/', 'index')->name('index');
+
+                    Route::get('/data', 'data')->name('data');
+
+                    Route::post('/', 'store')->name('store');
+
+                    Route::get('/riwayat', 'riwayat')
+                        ->name('riwayat');
+            });
+
+            Route::prefix('dana-iklan')
+                ->controller(AdvertiserDanaIklanController::class)
+                ->name('dana-iklan.')
+                ->group(function () {
+
+                    // HALAMAN DANA IKLAN
+                    Route::get('/', 'index')
+                        ->name('index');
+
+                    // DATA DANA IKLAN
+                    Route::get('/data', 'data')
+                        ->name('data');
+
+                    // TAMBAH TOP UP
+                    Route::post('/', 'store')
+                        ->name('store');
+
+                    // UPDATE TOP UP
+                    Route::put('/{id}', 'update')
+                        ->whereNumber('id')
+                        ->name('update');
+
+                    // HAPUS TOP UP
+                    Route::delete('/{id}', 'destroy')
+                        ->whereNumber('id')
+                        ->name('destroy');
+
+                    // LIHAT BUKTI TOP UP
+                    Route::get('/{id}/bukti', 'bukti')
+                        ->whereNumber('id')
+                        ->name('bukti');
+
+                });
+
+                Route::prefix('performa-cs')
+                    ->controller(AdvertiserPerformaCSController::class)
+                    ->name('performa-cs.')
+                    ->group(function () {
+
+                        // HALAMAN PERFORMA CS
+                        Route::get('/', 'index')
+                            ->name('index');
+
+                        // DATA PERFORMA SELURUH CS
+                        Route::get('/data', 'data')
+                            ->name('data');
+
+                        // HALAMAN DETAIL PERFORMA CS
+                        Route::get('/{id}', 'detail')
+                            ->whereNumber('id')
+                            ->name('detail');
+
+                        // DATA DETAIL PERFORMA CS
+                        Route::get('/{id}/data', 'detailData')
+                            ->whereNumber('id')
+                            ->name('detail.data');
+
+                });
+
+                Route::prefix('performa-cs')
+                    ->controller(AdvertiserPerformaCSController::class)
+                    ->name('performa-cs.')
+                    ->group(function () {
+
+                        // HALAMAN PERFORMA CS
+                        Route::get('/', 'index')
+                            ->name('index');
+
+
+                        // DATA PERFORMA CS
+                        Route::get('/data', 'data')
+                            ->name('data');
+
+                });
+
+                Route::prefix('performa-cs')
+                    ->controller(AdvertiserPerformaCSController::class)
+                    ->name('performa-cs.')
+                    ->group(function () {
+
+                        // HALAMAN PERFORMA CS
+                        Route::get('/', 'index')
+                            ->name('index');
+
+
+                        // DATA PERFORMA CS
+                        Route::get('/data', 'data')
+                            ->name('data');
+
+
+                        // HALAMAN DETAIL PERFORMA CS
+                        Route::get('/{id}', 'detail')
+                            ->whereNumber('id')
+                            ->name('detail');
+
+
+                        // DATA DETAIL PERFORMA CS
+                        Route::get('/{id}/data', 'detailData')
+                            ->whereNumber('id')
+                            ->name('detail.data');
+
+                });
+
+                Route::prefix('performa-produk')
+                    ->controller(AdvertiserPerformaProdukController::class)
+                    ->name('performa-produk.')
+                    ->group(function () {
+
+                        // HALAMAN PERFORMA PRODUK
+                        Route::get('/', 'index')
+                            ->name('index');
+
+                        // DATA PERFORMA PRODUK
+                        Route::get('/data', 'data')
+                            ->name('data');
+
+                });
+
+                Route::prefix('ringkasan')
+                    ->controller(AdvertiserRingkasanController::class)
+                    ->name('ringkasan.')
+                    ->group(function () {
+                        // HALAMAN RINGKASAN META
+                        Route::get('/', 'index')->name('index');
+
+                        // DATA RINGKASAN META
+                        Route::get('/data', 'data')->name('data');
+
+                        // PERBANDINGAN BULANAN
+                        Route::get('/comparison', 'comparison')->name('comparison');
+                });
     });
 });
 
