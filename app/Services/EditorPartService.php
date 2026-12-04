@@ -23,15 +23,10 @@ class EditorPartService
 
     private const MARKETPLACE_TIKTOK = 'TikTok';
 
-    private const SKU_DILEWATI = [
-        'PLT028C',
-    ];
-
     public function sinkronkanPekerjaanTersedia(?int $userId = null): array
     {
         return DB::transaction(function () use ($userId) {
             $partsBaru = 0;
-            $skuDilewati = $this->bersihkanSkuDilewatiDariAntrianOpen();
             $dipindahMalam = $this->pindahkanMalamBelumDidownload(
                 $userId,
                 $partsBaru
@@ -52,7 +47,6 @@ class EditorPartService
                 )
                 ->whereNotNull('pp.sku')
                 ->whereRaw("UPPER(TRIM(pp.sku)) LIKE 'PLT%'")
-                ->whereRaw("UPPER(TRIM(pp.sku)) <> 'PLT028C'")
                 ->whereRaw("LOWER(TRIM(t.marketplace)) IN ('shopee', 'tiktok')")
                 ->where('p.status', 'proses')
                 ->whereNotNull('p.input_at')
@@ -95,7 +89,7 @@ class EditorPartService
             );
 
             $hasil['dipindah_malam'] = $dipindahMalam;
-            $hasil['sku_dilewati'] = $skuDilewati;
+            $hasil['sku_dilewati'] = 0;
 
             return $hasil;
         });
@@ -118,7 +112,6 @@ class EditorPartService
 
         return DB::transaction(function () use ($idPerProduk, $userId) {
             $partsBaru = 0;
-            $skuDilewati = $this->bersihkanSkuDilewatiDariAntrianOpen();
             $dipindahMalam = $this->pindahkanMalamBelumDidownload($userId, $partsBaru);
 
             $hasil = $this->prosesAlokasi(
@@ -129,7 +122,7 @@ class EditorPartService
             );
 
             $hasil['dipindah_malam'] = $dipindahMalam;
-            $hasil['sku_dilewati'] = $skuDilewati;
+            $hasil['sku_dilewati'] = 0;
 
             return $hasil;
         });
@@ -234,10 +227,7 @@ class EditorPartService
             ->whereNotNull('pp.sku')
             ->where(function ($query) {
                 $query
-                    ->where(function ($q) {
-                        $q->whereRaw("UPPER(TRIM(pp.sku)) LIKE 'PLT%'")
-                            ->whereRaw("UPPER(TRIM(pp.sku)) <> 'PLT028C'");
-                    })
+                    ->whereRaw("UPPER(TRIM(pp.sku)) LIKE 'PLT%'")
                     ->orWhereRaw("UPPER(pr.variasi) LIKE '%JDM%'");
             })
             ->whereRaw("LOWER(TRIM(t.marketplace)) IN ('shopee', 'tiktok')")
@@ -306,8 +296,7 @@ class EditorPartService
                 (
                     $marketplacePaksa !== null &&
                     $marketplaceItem !== $marketplace
-                ) ||
-                in_array($sku, self::SKU_DILEWATI, true)
+                )
             ) {
                 $ignored[] = $idItem;
 
@@ -427,30 +416,6 @@ class EditorPartService
         ];
     }
 
-    private function bersihkanSkuDilewatiDariAntrianOpen(): int
-    {
-        $partIds = EditorPart::where('status', 'open')
-            ->pluck('id');
-
-        if ($partIds->isEmpty()) {
-            return 0;
-        }
-
-        $jumlah = EditorPartItem::whereIn(
-            'editor_part_id',
-            $partIds
-        )
-            ->where('status', 'pending')
-            ->whereRaw("UPPER(TRIM(sku)) = 'PLT028C'")
-            ->delete();
-
-        EditorPart::where('status', 'open')
-            ->whereDoesntHave('items')
-            ->delete();
-
-        return $jumlah;
-    }
-
     private function pindahkanMalamBelumDidownload(
         ?int $userId,
         int &$partsBaru
@@ -500,7 +465,6 @@ class EditorPartService
                 $partMalam->id
             )
                 ->where('status', 'pending')
-                ->whereRaw("UPPER(TRIM(sku)) <> 'PLT028C'")
                 ->orderBy('urutan')
                 ->lockForUpdate()
                 ->get();
