@@ -166,4 +166,9 @@ class User extends Authenticatable
         return $query->where('role', 'advertiser')
             ->where('platform', 'meta');
     }
+
+    public function laporanEditor()
+    {
+        return $this->hasMany(LaporanEditor::class, 'user_id', 'id');
+    }
 }

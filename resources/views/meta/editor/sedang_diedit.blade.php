@@ -1,5 +1,4 @@
 @extends('meta.layout.index')
-
 @section('content')
     <div class="bg-white border rounded-3 px-3 py-2 mb-3 d-flex align-items-center justify-content-between gap-3 flex-wrap">
         <div class="d-flex align-items-center flex-wrap gap-2">

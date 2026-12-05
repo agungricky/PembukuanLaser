@@ -21,12 +21,20 @@
                 </div>
             </div>
 
-            <div class="input-group input-group-sm completed-search">
-                <span class="input-group-text bg-white border-end-0 text-secondary">
-                    <i class="bi bi-search"></i>
-                </span>
-                <input type="text" class="form-control border-start-0 ps-0" id="filterTanggal"
-                    placeholder="Cari tanggal..." autocomplete="off">
+            <div class="d-flex align-items-center gap-2 flex-nowrap">
+                <select class="form-select form-select-sm completed-limit w-auto" id="filterLimit"
+                    aria-label="Jumlah tanggal per halaman">
+                    <option value="6" selected>6 / halaman</option>
+                    <option value="12">12 / halaman</option>
+                    <option value="24">24 / halaman</option>
+                    <option value="48">48 / halaman</option>
+                </select>
+                <div class="input-group input-group-sm completed-search w-auto">
+                    <span class="input-group-text bg-white border-end-0 text-secondary">
+                        <i class="bi bi-search"></i>
+                    </span>
+                    <input type="date" class="form-control border-start-0 ps-0" id="filterTanggal" autocomplete="off">
+                </div>
             </div>
         </div>
 
@@ -67,6 +75,10 @@
         <style>
             .completed-search {
                 width: min(100%, 230px);
+            }
+
+            .completed-limit {
+                width: 112px;
             }
 
             .completed-card {
@@ -132,7 +144,9 @@
                 }
 
                 function renderCards(api) {
-                    const rows = api.rows({ page: 'current' }).data().toArray();
+                    const rows = api.rows({
+                        page: 'current'
+                    }).data().toArray();
 
                     if (!rows.length) {
                         $cards.html(`
@@ -211,10 +225,18 @@
                             );
                         }
                     },
-                    columns: [
-                        { data: 'tanggal', name: 'tanggal' },
-                        { data: 'jumlah', name: 'jumlah' },
-                        { data: 'detail_url', name: 'detail_url' }
+                    columns: [{
+                            data: 'tanggal',
+                            name: 'tanggal'
+                        },
+                        {
+                            data: 'jumlah',
+                            name: 'jumlah'
+                        },
+                        {
+                            data: 'detail_url',
+                            name: 'detail_url'
+                        }
                     ],
                     language: {
                         emptyTable: 'Belum ada pesanan yang diselesaikan.',
@@ -237,6 +259,10 @@
 
                 $('#filterTanggal').on('input', function() {
                     table.search($(this).val()).draw();
+                });
+
+                $('#filterLimit').on('change', function() {
+                    table.page.len(Number($(this).val())).draw();
                 });
             });
         </script>

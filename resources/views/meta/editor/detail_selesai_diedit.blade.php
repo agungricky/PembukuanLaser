@@ -281,12 +281,16 @@
                             searchable: false,
                             className: 'text-center align-middle px-2 py-2',
                             render: function(data, type, row) {
-                                const noPesanan = escapeHtml(row.no_pesanan).replace(/"/g, '&quot;');
-                                return `<button type="button"
-                                    class="btn btn-sm text-primary border border-primary fw-medium btn-rincian"
-                                    data-pesanan="${noPesanan}">
-                                    <i class="bi bi-file-earmark-text"></i> Rincian
-                                </button>`;
+                                const idPerproduk = escapeHtml(row.id_per_produk).replace(/"/g, '&quot;');
+                                return `
+                                    <button type="button"
+                                        class="btn btn-sm text-primary border border-primary
+                                                fw-medium btn-rincian pesanan-proses-rincian"
+                                        data-id-perproduk="${idPerproduk}">
+                                        <i class="bi bi-file-earmark-text"></i> Rincian
+                                    </button>
+                                `
+                                ;
                             }
                         }
                     ],
@@ -339,9 +343,9 @@
                 });
 
                 $(document).on('click', '.btn-rincian', function() {
-                    const noPesanan = $(this).attr('data-pesanan');
-                    const url = "{{ route('meta.pesanan.rincian', ':no_pesanan') }}"
-                        .replace(':no_pesanan', encodeURIComponent(noPesanan));
+                    const idPerproduk = $(this).attr('data-id-perproduk');
+                    const url = "{{ route('meta.editor.rincian', ':id_per_produk') }}"
+                        .replace(':id_per_produk', encodeURIComponent(idPerproduk));
                     window.location.href = url;
                 });
             });
