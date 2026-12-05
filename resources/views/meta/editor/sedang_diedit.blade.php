@@ -31,7 +31,7 @@
                             <i class="bi bi-search"></i>
                         </span>
                         <input type="text" class="form-control form-control-sm border-start-0 ps-0" id="filterCari"
-                            placeholder="No. pesanan / Produk / SKU / CS" autocomplete="off">
+                            placeholder="No. pesanan / Produk / SKU / CS / Batas kirim" autocomplete="off">
                     </div>
                 </div>
 
@@ -45,7 +45,7 @@
                 </div>
 
                 <div class="col-lg-3 col-md-6">
-                    <label for="filterTanggal" class="form-label small text-muted mb-1">Tanggal</label>
+                    <label for="filterTanggal" class="form-label small text-muted mb-1">Batas Kirim</label>
                     <input type="date" class="form-control form-control-sm" id="filterTanggal">
                 </div>
 
@@ -170,7 +170,6 @@
                     `;
                 }
 
-                // Filter tambahan diproses di browser karena tabel menggunakan client-side mode.
                 $.fn.dataTable.ext.search.push(function(settings, data, dataIndex, rowData) {
                     if ((settings.nTable || settings.table) !== $table[0]) return true;
 
@@ -183,7 +182,7 @@
 
                     if (jenis === 'custom' && !sku.endsWith('C')) return false;
                     if (jenis === 'non_custom' && sku.endsWith('C')) return false;
-                    if (tanggal && row.tanggal !== tanggal) return false;
+                    if (tanggal && row.batas_kirim_at !== tanggal) return false;
 
                     return true;
                 });
@@ -222,7 +221,7 @@
                     columns: [{
                             data: 'batas_kirim_at',
                             name: 'batas_kirim_at',
-                            searchable: false,
+                            searchable: true,
                             className: 'px-2 py-2 text-center',
                             render: renderBatasKirim
                         },
@@ -297,10 +296,10 @@
                             className: 'text-center align-middle px-2 py-2',
                             render: function(data, type, row) {
                                 const idPerproduk = escapeHtml(row.id_per_produk).replace(/"/g, '&quot;');
-
                                 return `
                                     <button type="button"
-                                        class="btn btn-sm text-primary border border-primary fw-medium btn-rincian"
+                                        class="btn btn-sm text-primary border border-primary
+                                            fw-medium btn-rincian pesanan-proses-rincian"
                                         data-perproduk="${idPerproduk}">
                                         <i class="bi bi-file-earmark-text"></i>
                                         Rincian

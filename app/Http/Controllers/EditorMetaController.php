@@ -55,11 +55,13 @@ class EditorMetaController extends Controller
     public function rincian(int $idPerproduk)
     {
         $perproduk = PesananPerProduk::query()
-            ->with(['pesanan', 'editorRequests', 'reqfoto'])
+            ->with(['pesanan.user', 'editorRequests', 'reqfoto'])
             ->where('id_per_produk', $idPerproduk)
             ->where('editor_id', Auth::id())
             ->whereNull('pengerjaan_editor_at')
             ->firstOrFail();
+
+        // dd($perproduk->toArray());
 
         $perproduk->reqfoto->each(function ($foto) {
             if (filled($foto->foto)) {

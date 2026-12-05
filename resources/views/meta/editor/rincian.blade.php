@@ -31,18 +31,99 @@
                         </div>
                     </div>
 
-                    <div class="editor-detail-card-body">
-                        <div class="editor-detail-info-row">
-                            <span class="editor-detail-label">No. Pesanan</span>
-                            <strong class="editor-detail-value text-primary">
-                                {{ $perproduk->no_pesanan ?: '-' }}
-                            </strong>
+                    <div class="editor-detail-card-body m-0 px-3 py-0">
+                        {{-- NOMOR PESANAN --}}
+                        <div class="detail-info-row">
+                            <span class="detail-label">No. Pesanan</span>
+                            <div class="detail-value">
+                                <strong>{{ $perproduk->no_pesanan ?? '-' }}</strong>
+                                <button type="button" class="detail-copy ms-1"
+                                    data-copy="{{ $perproduk->no_pesanan ?? '' }}" title="Salin nomor pesanan"
+                                    data-tooltip="Copy Text" aria-label="Salin nomor pesanan">
+                                    <i class="bi bi-clipboard"></i>
+                                </button>
+                            </div>
                         </div>
-                        <div class="editor-detail-info-row">
-                            <span class="editor-detail-label">No. Resi</span>
-                            <strong class="editor-detail-value">
-                                {{ $perproduk->pesanan?->no_resi ?: 'Belum ada resi' }}
-                            </strong>
+
+                        {{-- PLATFORM --}}
+                        <div class="detail-info-row">
+                            <span class="detail-label">Platform</span>
+                            <div class="detail-value">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="10" viewBox="0 0 60 40"
+                                    fill="none">
+                                    <path d="M30 20
+                                                    C22 7 19 4 14 4
+                                                    C6 4 2 17 3 28
+                                                    C4 39 13 40 20 28
+                                                    L35 7
+                                                    C44 -3 55 8 57 23
+                                                    C59 36 51 42 43 30
+                                                    L23 5" stroke="#0866ff" stroke-width="6" stroke-linecap="round"
+                                        stroke-linejoin="round" />
+                                </svg>
+                                <strong>
+                                    {{ ($perproduk->pesanan->platform ?? '') === 'meta' ? 'Meta Ads' : Str::title($perproduk->pesanan->platform ?? '-') }}
+                                </strong>
+                            </div>
+                        </div>
+
+                        {{-- NAMA CS --}}
+                        <div class="detail-info-row">
+                            <span class="detail-label">Nama CS</span>
+                            <div class="detail-value">
+                                <i class="bi bi-headset"></i>
+                                <strong>
+                                    {{ Str::title($perproduk->pesanan->user->name ?? '-') }}
+                                </strong>
+                            </div>
+                        </div>
+
+                        {{-- NAMA PEMBELI --}}
+                        <div class="detail-info-row">
+                            <span class="detail-label">Pembeli</span>
+                            <div class="detail-value">
+                                {{ Str::title($perproduk->pesanan->nama_pembeli ?? '-') }}
+                            </div>
+                        </div>
+
+                        {{-- TANGGAL ORDER --}}
+                        <div class="detail-info-row">
+                            <span class="detail-label">Tanggal Order</span>
+                            <div class="detail-value">
+                                {{ !empty($perproduk->pesanan->input_at)
+                                    ? \Carbon\Carbon::parse($perproduk->pesanan->input_at)->timezone(config('app.timezone'))->format('d/m/Y H:i')
+                                    : '-' }}
+                            </div>
+                        </div>
+
+                        {{-- BATAS KIRIM --}}
+                        <div class="detail-info-row">
+                            <span class="detail-label">Batas Kirim</span>
+                            <div class="detail-value">
+                                @if (!empty($perproduk->pesanan->batas_kirim_at))
+                                    @php
+                                        $batasKirim = \Carbon\Carbon::parse($perproduk->pesanan->batas_kirim_at);
+                                    @endphp
+                                    @if ($batasKirim->isBefore(today()))
+                                        <strong class="text-danger">
+                                            <i class="bi bi-exclamation-circle-fill me-1"></i>
+                                            {{ $batasKirim->format('d/m/Y H:i') }}
+                                        </strong>
+                                    @elseif ($batasKirim->isToday())
+                                        <strong class="text-warning">
+                                            <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                            {{ $batasKirim->format('d/m/Y H:i') }}
+                                        </strong>
+                                    @else
+                                        <strong class="text-success">
+                                            <i class="bi bi-check-circle-fill me-1"></i>
+                                            {{ $batasKirim->format('d/m/Y H:i') }}
+                                        </strong>
+                                    @endif
+                                @else
+                                    <span class="text-muted">-</span>
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -135,9 +216,7 @@
 
                     <div class="editor-detail-card-body">
                         @php
-                            $fotoRequest = $perproduk->reqfoto
-                                ->filter(fn($foto) => filled($foto->foto))
-                                ->values();
+                            $fotoRequest = $perproduk->reqfoto->filter(fn($foto) => filled($foto->foto))->values();
                         @endphp
 
                         @if ($fotoRequest->isNotEmpty())
@@ -688,7 +767,7 @@
                     align-items: flex-start;
                 }
 
-                .editor-chat-toggle > span:last-child {
+                .editor-chat-toggle>span:last-child {
                     flex-direction: column;
                     align-items: flex-end !important;
                     gap: .25rem !important;
@@ -698,7 +777,20 @@
                     max-width: 92%;
                 }
             }
+
+            .detail-value {
+                position: relative;
+                padding-left: 15px;
+            }
+
+            .detail-value::before {
+                content: ":";
+                position: absolute;
+                left: 0;
+                color: #6c757d;
+            }
         </style>
+        <link rel="stylesheet" href="{{ asset('css/Meta/rincian.css') }}">
     @endpush
 
     @if ($fotoRequest->isNotEmpty())
@@ -946,7 +1038,7 @@
                         menunggu_jawaban: 'Menunggu jawaban',
                         dibalas: 'Dibalas',
                         selesai: 'Selesai'
-                    }[status] || 'Belum ada chat';
+                    } [status] || 'Belum ada chat';
                 }
 
                 function chatRequestOptions(fields, media = null) {
@@ -959,7 +1051,9 @@
                         });
                         formData.append('media', media);
 
-                        return { body: formData };
+                        return {
+                            body: formData
+                        };
                     }
 
                     return {
@@ -1021,7 +1115,8 @@
                 function updateChatState(messages = []) {
                     $chatStatus.text(statusLabel(chat?.status));
                     $chatStatus
-                        .removeClass('bg-secondary-subtle text-secondary-emphasis bg-success-subtle text-success-emphasis')
+                        .removeClass(
+                            'bg-secondary-subtle text-secondary-emphasis bg-success-subtle text-success-emphasis')
                         .addClass(chat?.status === 'selesai' ?
                             'bg-success-subtle text-success-emphasis' :
                             'bg-secondary-subtle text-secondary-emphasis');
@@ -1108,7 +1203,9 @@
                         } else {
                             await requestChat(`${chatConfig.baseUrl}/${chat.id}/pesan`, {
                                 method: 'POST',
-                                ...chatRequestOptions({ pesan }, media)
+                                ...chatRequestOptions({
+                                    pesan
+                                }, media)
                             });
                         }
 
@@ -1163,6 +1260,21 @@
                 $(document).on('keydown.editorChat', function(event) {
                     if (event.key === 'Escape' && $chatDrawer.hasClass('is-open')) {
                         closeChat();
+                    }
+                });
+
+                $(document).on('click', '.detail-copy', async function() {
+                    const button = $(this);
+                    const text = button.attr('data-copy');
+                    if (!text) return;
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        button.html('<i class="bi bi-check-lg text-success"></i>');
+                        setTimeout(() => {
+                            button.html('<i class="bi bi-clipboard"></i>');
+                        }, 1500);
+                    } catch (error) {
+                        console.error('Gagal menyalin:', error);
                     }
                 });
             });
