@@ -11,25 +11,59 @@
             </div>
         </div>
     </div>
+
     <div class="bg-white border rounded-3 p-3 mb-3">
-        <div class="row align-items-center g-3">
-            <div class="col-6">
+        <div class="row align-items-center g-4">
+            <div class="col-12 col-lg-5">
                 <div class="text-muted small mb-1">
                     Total Perproduk Belum Diedit
                 </div>
-                <div class="fs-3 fw-bold text-primary">
-                    {{ number_format($kategori->sum('total_perproduk'), 0, ',', '.') }}
+                <div class="d-flex align-items-end gap-2">
+                    <div class="fs-3 fw-bold text-primary">
+                        {{ number_format($kategori->sum('total_perproduk'), 0, ',', '.') }}
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary-emphasis mb-2">
+                        {{ $kategori->count() }} kategori
+                    </span>
                 </div>
             </div>
 
-            <div class="col-6 text-end">
-                <div class="text-muted small mb-1">
-                    Kelompok Kategori
-                </div>
+            <div class="col-12 col-lg-7">
+                <form method="GET" action="{{ route('meta.editor.ambilPekerjaan') }}" id="filterPekerjaanForm">
+                    <div class="row g-2 align-items-end justify-content-lg-end">
+                        <div class="col-12 col-md-7">
+                            <label for="filterKategori" class="form-label small text-muted mb-1">
+                                Cari berdasarkan kategori
+                            </label>
+                            <select name="kategori" id="filterKategori" class="form-select form-select-sm"
+                                data-placeholder="Semua kategori">
+                                <option value="">Semua kategori</option>
+                                <option value="0" {{ $filterKategori === 0 ? 'selected' : '' }}>
+                                    Belum Punya Kategori
+                                </option>
+                                @foreach ($daftarKategori as $itemKategori)
+                                    <option value="{{ $itemKategori->id }}"
+                                        {{ $filterKategori === $itemKategori->id ? 'selected' : '' }}>
+                                        {{ $itemKategori->nama_kategori }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
 
-                <div class="fs-3 fw-bold text-dark">
-                    {{ $kategori->count() }}
-                </div>
+                        <div class="col-12 col-md-auto">
+                            <button type="submit" class="btn btn-primary btn-sm">
+                                <i class="bi bi-funnel me-1"></i>
+                                Terapkan
+                            </button>
+                            @if ($filterKategori !== null)
+                                <a href="{{ route('meta.editor.ambilPekerjaan') }}"
+                                    class="btn btn-light border btn-sm ms-1">
+                                    <i class="bi bi-arrow-counterclockwise"></i>
+                                </a>
+                            @endif
+                        </div>
+                    </div>
+                </form>
             </div>
         </div>
     </div>
@@ -113,6 +147,37 @@
             .btn-kategori:hover {
                 color: #084298 !important;
             }
+
+            #filterKategori {
+                min-height: 31px;
+            }
+
+            .filter-pekerjaan-form > div {
+                min-width: 220px;
+            }
+
+            @media (max-width: 575.98px) {
+                .filter-pekerjaan-form {
+                    width: 100%;
+                }
+
+                .filter-pekerjaan-form > div {
+                    flex: 1 1 190px;
+                }
+            }
         </style>
+    @endpush
+    @push('scripts')
+        <script>
+            $(document).ready(function() {
+                $('#filterKategori').select2({
+                    theme: 'bootstrap-5',
+                    width: '100%',
+                    placeholder: $('#filterKategori').data('placeholder'),
+                    allowClear: true,
+                    minimumResultsForSearch: 0
+                });
+            });
+        </script>
     @endpush
 @endsection

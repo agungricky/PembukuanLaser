@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Models\PesananPerProduk;
+use App\Models\kategori;
 use App\Services\EditorMeta\EditorMetaService;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\URL;
 use Yajra\DataTables\Facades\DataTables;
 
 class EditorMetaController extends Controller
@@ -14,16 +17,172 @@ class EditorMetaController extends Controller
         protected EditorMetaService $editorMetaService
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        $kategori = $this->editorMetaService->kategoriPekerjaan();
-        return view('meta.editor.pekerjaan', compact('kategori'));
+        $request->validate([
+            'kategori' => ['nullable', 'integer'],
+        ]);
+
+        $filterKategori = $request->filled('kategori') ? (int) $request->input('kategori') : null;
+        $daftarKategori = kategori::query()
+            ->orderBy('nama_kategori')
+            ->get(['id', 'nama_kategori']);
+
+        $kategoriValid = $filterKategori === null
+            || $filterKategori === 0
+            || $daftarKategori->contains('id', $filterKategori);
+        abort_unless($kategoriValid, 404);
+        $kategori = $this->editorMetaService->kategoriPekerjaan($filterKategori);
+
+        return view('meta.editor.pekerjaan', compact(
+            'kategori',
+            'daftarKategori',
+            'filterKategori'
+        ));
     }
 
     public function pekerjaan($kategori)
     {
         $data = $this->editorMetaService->dataPekerjaan($kategori);
         return view('meta.editor.list_pekerjaan', $data);
+    }
+
+    public function sedangDiedit()
+    {
+        return view('meta.editor.sedang_diedit');
+    }
+
+    public function rincian(int $idPerproduk)
+    {
+        $perproduk = PesananPerProduk::query()
+            ->with(['pesanan', 'editorRequests', 'reqfoto'])
+            ->where('id_per_produk', $idPerproduk)
+            ->where('editor_id', Auth::id())
+            ->whereNull('pengerjaan_editor_at')
+            ->firstOrFail();
+
+        $perproduk->reqfoto->each(function ($foto) {
+            if (filled($foto->foto)) {
+                $foto->foto = URL::signedRoute('file', [
+                    'path' => $foto->foto,
+                ]);
+            }
+        });
+
+        return view('meta.editor.rincian', compact('perproduk'));
+    }
+
+    public function dataSedangDiedit()
+    {
+        $perproduk = PesananPerProduk::query()
+            ->with(['pesanan.user', 'produk.kategori'])
+            ->where('editor_id', Auth::id())
+            ->whereNull('pengerjaan_editor_at')
+            ->whereHas('pesanan', function ($query) {
+                $query->where('platform', 'meta')
+                    ->where('status', 'proses');
+            })
+            ->get();
+
+        return DataTables::of($perproduk)
+            ->addColumn('tanggal', function ($row) {
+                return $row->pesanan?->tanggal?->format('Y-m-d');
+            })
+            ->addColumn('cs', function ($row) {
+                return $row->pesanan?->user?->name ?? '-';
+            })
+            ->addColumn('kategori', function ($row) {
+                return $row->produk?->kategori?->nama_kategori ?? 'Belum Punya Kategori';
+            })
+            ->addColumn('batas_kirim_at', function ($row) {
+                return $row->pesanan?->batas_kirim_at?->format('Y-m-d');
+            })
+            ->skipPaging()
+            ->make(true);
+    }
+
+    public function selesaiDiedit()
+    {
+        return view('meta.editor.selesai_diedit');
+    }
+
+    public function dataSelesaiDiedit()
+    {
+        $perproduk = $this->querySelesaiDiedit()->get();
+
+        $tanggalSelesai = $perproduk
+            ->groupBy(fn ($row) => $row->pengerjaan_editor_at->toDateString())
+            ->map(function ($items, $tanggal) {
+                return [
+                    'tanggal' => $tanggal,
+                    'jumlah' => $items->count(),
+                    'detail_url' => route('meta.editor.selesaiDiedit.detail', [
+                        'tanggal' => $tanggal,
+                    ]),
+                ];
+            })
+            ->sortByDesc('tanggal')
+            ->values();
+
+        return DataTables::of($tanggalSelesai)
+            ->skipPaging()
+            ->make(true);
+    }
+
+    public function selesaiDieditDetail(string $tanggal)
+    {
+        $this->validateTanggalSelesai($tanggal);
+
+        return view('meta.editor.detail_selesai_diedit', [
+            'tanggal' => $tanggal,
+        ]);
+    }
+
+    public function dataSelesaiDieditDetail(string $tanggal)
+    {
+        $this->validateTanggalSelesai($tanggal);
+
+        $perproduk = $this->querySelesaiDiedit()
+            ->whereDate('pengerjaan_editor_at', $tanggal)
+            ->get();
+
+        return DataTables::of($perproduk)
+            ->addColumn('tanggal', function ($row) {
+                return $row->pesanan?->tanggal?->format('Y-m-d');
+            })
+            ->addColumn('cs', function ($row) {
+                return $row->pesanan?->user?->name ?? '-';
+            })
+            ->addColumn('kategori', function ($row) {
+                return $row->produk?->kategori?->nama_kategori ?? 'Belum Punya Kategori';
+            })
+            ->addColumn('batas_kirim_at', function ($row) {
+                return $row->pesanan?->batas_kirim_at?->format('Y-m-d');
+            })
+            ->skipPaging()
+            ->make(true);
+    }
+
+    private function querySelesaiDiedit()
+    {
+        return PesananPerProduk::query()
+            ->with(['pesanan.user', 'produk.kategori'])
+            ->where('editor_id', Auth::id())
+            ->whereNotNull('pengerjaan_editor_at')
+            ->whereHas('pesanan', function ($query) {
+                $query->where('platform', 'meta');
+            });
+    }
+
+    private function validateTanggalSelesai(string $tanggal): void
+    {
+        try {
+            $validTanggal = Carbon::createFromFormat('!Y-m-d', $tanggal)->format('Y-m-d') === $tanggal;
+        } catch (\Throwable) {
+            $validTanggal = false;
+        }
+
+        abort_unless($validTanggal, 404);
     }
 
     public function datapesanan(Request $request, $kategori)

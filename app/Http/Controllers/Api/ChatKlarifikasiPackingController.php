@@ -10,11 +10,14 @@ use App\Models\ChatKlarifikasiPacking;
 use App\Models\PesanChatKlarifikasiPacking;
 use App\Models\Pesanan;
 use App\Models\PesananPerProduk;
+use App\Services\Api\FileGatorService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Http\UploadedFile;
 use Throwable;
 
 class ChatKlarifikasiPackingController extends Controller
@@ -35,6 +38,17 @@ class ChatKlarifikasiPackingController extends Controller
         $scope = function ($q) use ($user) {
             if ($user->role === 'cs') {
                 $q->where('cs_user_id', $user->id);
+            } elseif ($this->isEditorRole($user)) {
+                $q->where(function ($editorScope) use ($user) {
+                    $editorScope->whereHas('produkPesanan', function ($product) use ($user) {
+                        $product->where('editor_id', $user->id);
+                    })->orWhere(function ($unboundChat) use ($user) {
+                        $unboundChat->whereNull('id_per_produk')
+                            ->whereHas('pesanan.produk', function ($product) use ($user) {
+                                $product->where('editor_id', $user->id);
+                            });
+                    });
+                });
             } else {
                 // Packing Meta melihat chat miliknya serta antrean yang belum ditangani.
                 $q->where(function ($inner) use ($user) {
@@ -94,6 +108,9 @@ class ChatKlarifikasiPackingController extends Controller
         if ($user->role === 'cs' && (int) $order->id_user !== (int) $user->id) {
             return $this->forbidden('Pesanan bukan milik CS yang login.');
         }
+        if ($this->isEditorRole($user) && ! $this->editorOwnsOrder($user, $noPesanan)) {
+            return $this->forbidden('Pesanan tidak memiliki pekerjaan editor untuk user yang login.');
+        }
 
         $chat = ChatKlarifikasiPacking::query()->where('no_pesanan', $noPesanan)
             ->with(['packing:id,name', 'cs:id,name'])->first();
@@ -104,7 +121,7 @@ class ChatKlarifikasiPackingController extends Controller
     }
 
     /** CS atau Packing Meta membuat satu percakapan per nomor pesanan. */
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, FileGatorService $fileGatorService): JsonResponse
     {
         $user = $request->user();
         if (! $this->isParticipantRole($user)) return $this->forbidden();
@@ -113,20 +130,22 @@ class ChatKlarifikasiPackingController extends Controller
             'no_pesanan' => ['required', 'string', 'max:50'],
             'id_per_produk' => ['nullable', 'integer', 'min:1'],
             'topik' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'pesan' => ['required', 'string', 'min:1', 'max:10000'],
+            'pesan' => ['nullable', 'string', 'max:10000'],
+            'media' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'max:10240'],
             'client_request_id' => ['sometimes', 'nullable', 'uuid'],
         ]);
         $noPesanan = trim($validated['no_pesanan']);
         $topik = trim($validated['topik'] ?? '') ?: 'Klarifikasi Pesanan';
-        $isiPesan = trim($validated['pesan']);
+        $isiPesan = trim((string) ($validated['pesan'] ?? ''));
         $idPerProduk = isset($validated['id_per_produk']) ? (int) $validated['id_per_produk'] : null;
         $uuid = $validated['client_request_id'] ?? null;
-        if ($noPesanan === '' || $isiPesan === '') {
-            return response()->json(['success' => false, 'message' => 'Nomor pesanan dan pesan wajib diisi.'], 422);
+        $media = $request->file('media');
+        if ($noPesanan === '' || ($isiPesan === '' && ! $media instanceof UploadedFile)) {
+            return response()->json(['success' => false, 'message' => 'Isi pesan atau media wajib diisi.'], 422);
         }
 
         try {
-            $result = DB::transaction(function () use ($user, $noPesanan, $topik, $isiPesan, $idPerProduk, $uuid) {
+            $result = DB::transaction(function () use ($user, $noPesanan, $topik, $isiPesan, $idPerProduk, $uuid, $media, $fileGatorService) {
                 // Lock baris pesanan: request simultan untuk nomor yang sama diserialkan.
                 $order = Pesanan::query()->where('no_pesanan', $noPesanan)
                     ->lockForUpdate()->first();
@@ -138,6 +157,15 @@ class ChatKlarifikasiPackingController extends Controller
                 }
                 if ($user->role === 'cs' && (int) $order->id_user !== (int) $user->id) {
                     return ['state' => 'forbidden'];
+                }
+                if ($this->isEditorRole($user)
+                    && ($idPerProduk === null
+                        || ! PesananPerProduk::query()
+                            ->where('id_per_produk', $idPerProduk)
+                            ->where('no_pesanan', $noPesanan)
+                            ->where('editor_id', $user->id)
+                            ->exists())) {
+                    return ['state' => 'product_invalid'];
                 }
 
                 // Jika chat sudah ada, cukup buka kembali. Pesan pertama tidak dikirim ulang.
@@ -187,12 +215,13 @@ class ChatKlarifikasiPackingController extends Controller
                 $chat->cs_user_id = $cs->id;
                 $chat->client_request_id = $uuid;
                 $chat->topik = $topik;
-                $chat->status = $user->role === 'cs' ? 'dibalas' : 'menunggu_jawaban';
+                $chat->status = $this->isQuestioningRole($user) ? 'menunggu_jawaban' : 'dibalas';
                 $chat->save();
 
                 $message = $chat->pesan()->create([
                     'pengirim_user_id' => $user->id, 'pesan' => $isiPesan,
                 ]);
+                $this->storeChatMedia($message, $media, $fileGatorService);
                 $chat->update(['pesan_terakhir_at' => $message->created_at]);
                 return ['state' => 'created', 'chat' => $chat, 'message' => $message];
             });
@@ -275,7 +304,7 @@ class ChatKlarifikasiPackingController extends Controller
     /**
      * CS atau Packing yang menjadi peserta dapat mengirim pesan.
      */
-    public function send(Request $request, int $chatId): JsonResponse
+    public function send(Request $request, int $chatId, FileGatorService $fileGatorService): JsonResponse
     {
         $chat = ChatKlarifikasiPacking::find($chatId);
 
@@ -288,13 +317,15 @@ class ChatKlarifikasiPackingController extends Controller
         }
 
         $validated = $request->validate([
-            'pesan' => ['required', 'string', 'min:1', 'max:10000'],
+            'pesan' => ['nullable', 'string', 'max:10000'],
+            'media' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'max:10240'],
             // Opsional supaya Flutter versi lama tetap bisa mengirim pesan.
             'client_message_id' => ['sometimes', 'nullable', 'uuid'],
         ]);
 
-        $isiPesan = trim($validated['pesan']);
-        if ($isiPesan === '') {
+        $isiPesan = trim((string) ($validated['pesan'] ?? ''));
+        $media = $request->file('media');
+        if ($isiPesan === '' && ! $media instanceof UploadedFile) {
             return response()->json([
                 'success' => false,
                 'message' => 'Pesan tidak boleh kosong.',
@@ -307,7 +338,7 @@ class ChatKlarifikasiPackingController extends Controller
         try {
             // Lock satu baris chat menyerialkan request kirim dan tutup chat.
             // Unique index di DB menjadi lapisan keamanan tambahan.
-            $result = DB::transaction(function () use ($chatId, $userId, $isiPesan, $uuid, $request) {
+            $result = DB::transaction(function () use ($chatId, $userId, $isiPesan, $uuid, $request, $media, $fileGatorService) {
                 $lockedChat = ChatKlarifikasiPacking::query()
                     ->whereKey($chatId)
                     ->lockForUpdate()
@@ -352,9 +383,10 @@ class ChatKlarifikasiPackingController extends Controller
                 ]);
                 $message->client_message_id = $uuid;
                 $message->save();
+                $this->storeChatMedia($message, $media, $fileGatorService);
 
                 $lockedChat->update([
-                    'status' => $request->user()->role === 'cs' ? 'dibalas' : 'menunggu_jawaban',
+                    'status' => $this->isQuestioningRole($request->user()) ? 'menunggu_jawaban' : 'dibalas',
                     'pesan_terakhir_at' => $message->created_at,
                 ]);
 
@@ -403,6 +435,50 @@ class ChatKlarifikasiPackingController extends Controller
             'message' => 'Pesan terkirim.',
             'data' => $message->load('pengirim:id,name'),
         ], 201);
+    }
+
+    /**
+     * Simpan gambar chat ke FileGator dan catat metadata pada pesan.
+     */
+    private function storeChatMedia(
+        PesanChatKlarifikasiPacking $message,
+        ?UploadedFile $media,
+        FileGatorService $fileGatorService
+    ): void {
+        if (! $media instanceof UploadedFile) {
+            return;
+        }
+
+        $folder = 'CHAT_KLARIFIKASI_PACKING';
+        $fileGatorService->login();
+
+        // Folder dibuat otomatis pada pengiriman media pertama. Jika sudah ada,
+        // FileGator akan menolak createFolder dan upload tetap dilanjutkan.
+        try {
+            $fileGatorService->createFolder($folder);
+        } catch (Throwable $e) {
+            Log::debug('Folder media chat sudah tersedia atau tidak perlu dibuat.', [
+                'folder' => $folder,
+                'exception' => $e->getMessage(),
+            ]);
+        }
+
+        $extension = strtolower($media->getClientOriginalExtension() ?: 'jpg');
+        $filename = sprintf(
+            'chat_%d_%d_%s.%s',
+            $message->chat_id,
+            $message->pengirim_user_id,
+            Str::uuid(),
+            $extension
+        );
+        $path = $fileGatorService->upload($media, $filename, $folder);
+
+        $message->forceFill([
+            'media_path' => $path,
+            'media_name' => Str::limit($media->getClientOriginalName(), 255, ''),
+            'media_mime' => $media->getMimeType(),
+            'media_size' => $media->getSize(),
+        ])->save();
     }
 
     /**
@@ -578,7 +654,25 @@ class ChatKlarifikasiPackingController extends Controller
     private function isParticipantRole($user): bool
     {
         return $user && $user->platform === 'meta'
-            && in_array($user->role, ['packing', 'cs'], true);
+            && in_array($user->role, ['packing', 'cs', 'pegawai', 'editor'], true);
+    }
+
+    private function isEditorRole($user): bool
+    {
+        return $user && in_array($user->role, ['pegawai', 'editor'], true);
+    }
+
+    private function isQuestioningRole($user): bool
+    {
+        return $user && in_array($user->role, ['packing', 'pegawai', 'editor'], true);
+    }
+
+    private function editorOwnsOrder($user, string $noPesanan): bool
+    {
+        return PesananPerProduk::query()
+            ->where('no_pesanan', $noPesanan)
+            ->where('editor_id', $user->id)
+            ->exists();
     }
 
     private function canAccess(Request $request, ChatKlarifikasiPacking $chat): bool
@@ -590,6 +684,18 @@ class ChatKlarifikasiPackingController extends Controller
         }
 
         if ($chat->pesanan?->platform !== 'meta') return false;
+        if ($this->isEditorRole($user)) {
+            $query = PesananPerProduk::query()
+                ->where('no_pesanan', $chat->no_pesanan)
+                ->where('editor_id', $user->id);
+
+            if ($chat->id_per_produk !== null) {
+                $query->where('id_per_produk', $chat->id_per_produk);
+            }
+
+            return $query->exists();
+        }
+
         return $user->role === 'packing'
             ? ($chat->packing_user_id === null || (int) $chat->packing_user_id === (int) $user->id)
             : (int) $chat->cs_user_id === (int) $user->id;

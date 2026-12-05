@@ -31,6 +31,7 @@ class PesananPerProduk extends Model
         'hpp'    => 'decimal:2',
         'harga'  => 'decimal:2',
         'jumlah' => 'integer',
+        'pengerjaan_editor_at' => 'datetime',
     ];
 
     public function pesanan()

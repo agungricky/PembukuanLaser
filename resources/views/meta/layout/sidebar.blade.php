@@ -138,12 +138,12 @@
                             class="{{ request()->routeIs('meta.editor.ambilPekerjaan') ? 'active' : '' }}">
                             Ambil Pekerjaan
                         </a>
-                        <a href=""
-                            class="{{ request()->routeIs('meta.editor') && request()->route('kondisi') === 'proses' ? 'active' : '' }}">
+                        <a href="{{ route('meta.editor.sedangDiedit') }}"
+                            class="{{ request()->routeIs('meta.editor.sedangDiedit') ? 'active' : '' }}">
                             Sedang Diedit
                         </a>
-                        <a href=""
-                            class="{{ request()->routeIs('meta.editor') && request()->route('kondisi') === 'selesai' ? 'active' : '' }}">
+                        <a href="{{ route('meta.editor.selesaiDiedit') }}"
+                            class="{{ request()->routeIs('meta.editor.selesaiDiedit*') ? 'active' : '' }}">
                             Selesai Diedit
                         </a>
 

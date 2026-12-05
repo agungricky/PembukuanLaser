@@ -274,7 +274,7 @@
                         {
                             data: 'batas_kirim_at',
                             name: 'batas_kirim_at',
-                            searchable: false,
+                            searchable: true,
                             orderable: true,
                             className: 'px-2 py-2 text-center',
                             render: renderBatasKirim
@@ -440,9 +440,7 @@
                 $('#btnAmbilPekerjaan').on('click', function() {
                     const idPerproduk = Array.from(selectedPerprodukIds);
                     if (idPerproduk.length === 0) return;
-
                     const $btn = $(this);
-
                     Swal.fire({
                         title: 'Ambil Pekerjaan?',
                         text: `Anda akan mengambil ${idPerproduk.length} perproduk.`,

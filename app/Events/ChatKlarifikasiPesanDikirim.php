@@ -26,6 +26,9 @@ class ChatKlarifikasiPesanDikirim implements ShouldBroadcastNow
             'pengirim_user_id' => (int) $pesan->pengirim_user_id,
             'pengirim_nama' => $pesan->pengirim?->name,
             'pesan' => $pesan->pesan,
+            'media_url' => $pesan->media_url,
+            'media_name' => $pesan->media_name,
+            'media_mime' => $pesan->media_mime,
             'dibaca_at' => $pesan->dibaca_at?->toDateTimeString(),
             'created_at' => $pesan->created_at?->toDateTimeString(),
         ];

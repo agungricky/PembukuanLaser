@@ -10,7 +10,7 @@ use Yajra\DataTables\Facades\DataTables;
 
 class EditorMetaService
 {
-    public function kategoriPekerjaan()
+    public function kategoriPekerjaan(?int $kategoriId = null)
     {
         $perproduk = PesananPerProduk::with('produk.kategori')
             ->whereNull('editor_id')
@@ -18,6 +18,14 @@ class EditorMetaService
             ->whereHas('pesanan', function ($query) {
                 $query->where('platform', 'meta')
                     ->where('status', 'proses');
+            })
+            ->when($kategoriId === 0, function ($query) {
+                $query->whereDoesntHave('produk.kategori');
+            })
+            ->when($kategoriId !== null && $kategoriId !== 0, function ($query) use ($kategoriId) {
+                $query->whereHas('produk.kategori', function ($kategori) use ($kategoriId) {
+                    $kategori->whereKey($kategoriId);
+                });
             })
             ->get();
 
@@ -98,7 +106,7 @@ class EditorMetaService
 
                 if (filled($tanggal)) {
                     $query->whereHas('pesanan', function ($pesanan) use ($tanggal) {
-                        $pesanan->whereDate('tanggal', $tanggal);
+                        $pesanan->whereDate('batas_kirim_at', $tanggal);
                     });
                 }
 

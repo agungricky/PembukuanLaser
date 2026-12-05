@@ -32,14 +32,21 @@ use App\Http\Controllers\Advertiser\DanaIklanController as AdvertiserDanaIklanCo
 use App\Http\Controllers\Advertiser\PerformaCSController as AdvertiserPerformaCSController;
 use App\Http\Controllers\Advertiser\PerformaProdukController as AdvertiserPerformaProdukController;
 use App\Http\Controllers\Advertiser\RingkasanController as AdvertiserRingkasanController;
+use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
 use App\Services\Api\DeveloperTrialToken as ApiDeveloperTrialToken;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use App\Support\ApiDocsOverview;
 
 Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
+
+    // Endpoint autentikasi private channel Reverb untuk halaman web bersession.
+    Route::post('/broadcasting/auth', function (Request $request) {
+        return Broadcast::auth($request);
+    })->name('broadcasting.auth');
 
     Route::get('/user/{role}', [UserController::class, 'datauser'])->name('user.data');
 
@@ -70,6 +77,20 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         Route::post('/import', [EditorController::class, 'importEditor'])->name('import');
         Route::get('/riwayat', [EditorController::class, 'riwayatIndex'])->name('riwayat.index');
     });
+
+    // Chat klarifikasi untuk editor Meta. Menggunakan controller chat yang sama,
+    // tetapi melalui session web agar dapat dipakai dari halaman editor.
+    Route::middleware(['role:pegawai,editor'])
+        ->prefix('meta/editor/chat-klarifikasi-packing')
+        ->controller(ChatKlarifikasiPackingController::class)
+        ->name('meta.editor.chat.')
+        ->group(function () {
+            Route::get('/pesanan/{noPesanan}', 'findByOrder')->name('find-by-order');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{chatId}', 'show')->whereNumber('chatId')->name('show');
+            Route::post('/{chatId}/pesan', 'send')->whereNumber('chatId')->name('send');
+            Route::post('/{chatId}/dibaca', 'markRead')->whereNumber('chatId')->name('mark-read');
+        });
 
     // ===================== PACKING ===================== //
     Route::middleware(['role:packing'])->group(function () {
@@ -338,12 +359,31 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
 
     // ===================== EDITOR META ===================== //
     Route::prefix('meta/editor')->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
-        // Halaman Editor
+        // Halaman Editor Awal
         Route::get('/', 'index')->name('ambilPekerjaan');
 
+        // Rincian
+        Route::get('/rincian/{idPerproduk}', 'rincian')->whereNumber('idPerproduk')->name('rincian');
+
+        // List Pekerjaan
         Route::get('/pekerjaan/{kategori}', 'pekerjaan')->whereNumber('kategori')->name('pekerjaan');
-        Route::get('/{kategori}', 'datapesanan')->name('json');
+
+        // Sedang diEdit
+        Route::get('/sedang-diedit', 'sedangDiedit')->name('sedangDiedit');
+        Route::get('/sedang-diedit/json', 'dataSedangDiedit')->name('sedangDiedit.json');
+
+        // Selesai diEdit
+        Route::get('/selesai-diedit', 'selesaiDiedit')->name('selesaiDiedit');
+        Route::get('/selesai-diedit/json', 'dataSelesaiDiedit')->name('selesaiDiedit.json');
+        Route::get('/selesai-diedit/{tanggal}/json', 'dataSelesaiDieditDetail')
+            ->where('tanggal', '\\d{4}-\\d{2}-\\d{2}')
+            ->name('selesaiDiedit.detail.json');
+        Route::get('/selesai-diedit/{tanggal}', 'selesaiDieditDetail')
+            ->where('tanggal', '\\d{4}-\\d{2}-\\d{2}')
+            ->name('selesaiDiedit.detail');
+
         Route::post('/simpan-pekerjaan', 'simpanPekerjaan')->name('simpanPekerjaan');
+        Route::get('/{kategori}', 'datapesanan')->name('json');
     });
 
     // ===================== ADVERTISER META ===================== //
