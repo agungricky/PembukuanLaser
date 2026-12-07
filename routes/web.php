@@ -357,7 +357,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
 
             Route::get('/pengajuan-resi', 'pengajuanResi')->name('pengajuan-resi');
             Route::get('/pengajuan-resi/json', 'pengajuanResi_json')->name('pengajuan-resi.json');
-    });
+        });
 
     // ===================== EDITOR META ===================== //
     Route::prefix('meta/editor')->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
@@ -366,9 +366,13 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
 
         // Rincian
         Route::get('/rincian/{idPerproduk}', 'rincian')->whereNumber('idPerproduk')->name('rincian');
+        Route::post('/rincian/{idPerproduk}/selesai', 'selesaikanTugas')->whereNumber('idPerproduk')
+            ->name('selesaikanTugas');
 
         // List Pekerjaan
+        Route::get('/{kategori}', 'datapesanan')->whereNumber('kategori')->name('json');;
         Route::get('/pekerjaan/{kategori}', 'pekerjaan')->whereNumber('kategori')->name('pekerjaan');
+        Route::post('/simpan-pekerjaan', 'simpanPekerjaan')->name('simpanPekerjaan');
 
         // Sedang diEdit
         Route::get('/sedang-diedit', 'sedangDiedit')->name('sedangDiedit');
@@ -377,15 +381,12 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         // Selesai diEdit
         Route::get('/selesai-diedit', 'selesaiDiedit')->name('selesaiDiedit');
         Route::get('/selesai-diedit/json', 'dataSelesaiDiedit')->name('selesaiDiedit.json');
-        Route::get('/selesai-diedit/{tanggal}/json', 'dataSelesaiDieditDetail')
-            ->where('tanggal', '\\d{4}-\\d{2}-\\d{2}')
-            ->name('selesaiDiedit.detail.json');
-        Route::get('/selesai-diedit/{tanggal}', 'selesaiDieditDetail')
-            ->where('tanggal', '\\d{4}-\\d{2}-\\d{2}')
-            ->name('selesaiDiedit.detail');
+        Route::get('/selesai-diedit/{tanggal}', 'selesaiDieditDetail')->name('selesaiDiedit.detail');
+        Route::get('/selesai-diedit/{tanggal}/json', 'dataSelesaiDieditDetail')->name('selesaiDiedit.detail.json');
 
-        Route::post('/simpan-pekerjaan', 'simpanPekerjaan')->name('simpanPekerjaan');
-        Route::get('/{kategori}', 'datapesanan')->name('json');
+        // Leader CS
+        Route::get('/ringkasan', 'ringkasanLeader')->name('ringkasanLeader');
+        Route::get('/ringkasan/json', 'ringkasanLeaderJson')->name('ringkasanLeader.json');
     });
 
     // ===================== ADVERTISER META ===================== //

@@ -4,12 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Models\PesananPerProduk;
 use App\Models\kategori;
+use App\Models\LaporanEditor;
+use App\Models\Pesanan;
+use App\Models\User;
 use App\Services\EditorMeta\EditorMetaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use Yajra\DataTables\Facades\DataTables;
+use Illuminate\Validation\Rule;
 
 class EditorMetaController extends Controller
 {
@@ -58,10 +62,7 @@ class EditorMetaController extends Controller
             ->with(['pesanan.user', 'editorRequests', 'reqfoto'])
             ->where('id_per_produk', $idPerproduk)
             ->where('editor_id', Auth::id())
-            ->whereNull('pengerjaan_editor_at')
             ->firstOrFail();
-
-        // dd($perproduk->toArray());
 
         $perproduk->reqfoto->each(function ($foto) {
             if (filled($foto->foto)) {
@@ -72,6 +73,50 @@ class EditorMetaController extends Controller
         });
 
         return view('meta.editor.rincian', compact('perproduk'));
+    }
+
+    public function selesaikanTugas(int $idPerproduk)
+    {
+        $perproduk = PesananPerProduk::query()
+            ->whereKey($idPerproduk)
+            ->where('editor_id', Auth::id())
+            ->first();
+
+        if (! $perproduk) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tugas tidak ditemukan atau bukan milik Anda.',
+            ], 404);
+        }
+
+        if ($perproduk->pengerjaan_editor_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tugas ini sudah diselesaikan.',
+            ], 409);
+        }
+
+        $selesaiAt = now();
+        $updated = PesananPerProduk::query()
+            ->whereKey($idPerproduk)
+            ->where('editor_id', Auth::id())
+            ->whereNull('pengerjaan_editor_at')
+            ->update([
+                'pengerjaan_editor_at' => $selesaiAt,
+            ]);
+
+        if ($updated === 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tugas sudah diselesaikan oleh proses lain.',
+            ], 409);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Tugas berhasil diselesaikan.',
+            'pengerjaan_editor_at' => $selesaiAt->toISOString(),
+        ]);
     }
 
     public function dataSedangDiedit()
@@ -111,9 +156,8 @@ class EditorMetaController extends Controller
     public function dataSelesaiDiedit()
     {
         $perproduk = $this->querySelesaiDiedit()->get();
-
         $tanggalSelesai = $perproduk
-            ->groupBy(fn ($row) => $row->pengerjaan_editor_at->toDateString())
+            ->groupBy(fn($row) => $row->pengerjaan_editor_at->toDateString())
             ->map(function ($items, $tanggal) {
                 return [
                     'tanggal' => $tanggal,
@@ -134,7 +178,6 @@ class EditorMetaController extends Controller
     public function selesaiDieditDetail(string $tanggal)
     {
         $this->validateTanggalSelesai($tanggal);
-
         return view('meta.editor.detail_selesai_diedit', [
             'tanggal' => $tanggal,
         ]);
@@ -143,7 +186,6 @@ class EditorMetaController extends Controller
     public function dataSelesaiDieditDetail(string $tanggal)
     {
         $this->validateTanggalSelesai($tanggal);
-
         $perproduk = $this->querySelesaiDiedit()
             ->whereDate('pengerjaan_editor_at', $tanggal)
             ->get();
@@ -207,9 +249,103 @@ class EditorMetaController extends Controller
 
         return response()->json([
             'success' => $jumlah > 0,
-            'message' => $jumlah > 0 ? "$jumlah perproduk berhasil diambil." 
-                    : 'Pekerjaan sudah diambil atau tidak tersedia.',
+            'message' => $jumlah > 0 ? "$jumlah perproduk berhasil diambil."
+                : 'Pekerjaan sudah diambil atau tidak tersedia.',
             'jumlah' => $jumlah
+        ]);
+    }
+
+    public function ringkasanLeader()
+    {
+        return view('meta.editor.rekap_editor', compact('user', 'selesai', 'belumSelesai', 'editorTerbanyak'));
+    }
+
+    public function ringkasanLeaderJson(Request $request)
+    {
+        $request->validate([
+            'tanggal' => ['nullable', 'date_format:Y-m'],
+            'editor' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->where('role', 'editor'),
+            ],
+        ]);
+        
+                $user = User::where('role', 'editor')->where('platform', 'meta')->get();
+        $selesai = Pesanan::whereHas('pesanan_per_produk', function ($query) {
+            $query->whereDate('pengerjaan_editor_at', today());
+        })->where('status', 'proses')
+            ->where('platform', 'meta')
+            ->count();
+
+        $belumSelesai = Pesanan::whereHas('pesanan_per_produk', function ($query) {
+            $query->whereNull('pengerjaan_editor_at')
+                ->whereBetween('created_at', [
+                    now()->subDays(3)->startOfDay(),
+                    now()->endOfDay()
+                ]);
+        })->where('platform', 'meta')
+            ->where('status', 'proses')
+            ->get();
+
+        $editorTerbanyak = PesananPerProduk::with('editor')
+            ->whereNotNull('editor_id')
+            ->whereBetween('pengerjaan_editor_at', [
+                now()->startOfMonth(),
+                now()->endOfMonth()
+            ])
+            ->whereHas('pesanan', function ($query) {
+                $query->where('platform', 'meta');
+            })
+            ->selectRaw('editor_id, COUNT(*) as total')
+            ->groupBy('editor_id')
+            ->orderByDesc('total')
+            ->first();
+
+        $tanggal = $request->tanggal;
+        $editor = $request->editor;
+
+        // QUERY LAPORAN EDITOR
+        $query = LaporanEditor::query()
+            ->when($tanggal, function ($query) use ($tanggal) {
+                $periode = Carbon::createFromFormat('!Y-m', $tanggal);
+
+                $query->whereBetween('tanggal', [
+                    $periode->copy()->startOfMonth()->toDateString(),
+                    $periode->copy()->endOfMonth()->toDateString(),
+                ]);
+            })
+            ->when($editor, function ($query) use ($editor) {
+                $query->where('user_id', $editor);
+            });
+
+        // TOTAL EDITOR
+        $totalEditor = User::where('role', 'editor')
+            ->when($editor, fn($query) => $query->where('id', $editor))
+            ->count();
+
+        // TOTAL SELESAI
+        $totalSelesai = (clone $query)->sum('terselesaikan');
+
+        // RATA-RATA HARIAN PER EDITOR
+        $rataRata = (clone $query)->avg('terselesaikan') ?? 0;
+
+        // EDITOR TERBANYAK
+        $editorTerbanyak = (clone $query)
+            ->selectRaw('user_id, SUM(terselesaikan) as total')
+            ->with('user:id,name')
+            ->groupBy('user_id')
+            ->orderByDesc('total')
+            ->first();
+
+        return response()->json([
+            'total_editor' => $totalEditor,
+            'total_selesai' => (int) $totalSelesai,
+            'rata_rata' => round($rataRata, 1),
+            'editor_terbanyak' => [
+                'nama' => $editorTerbanyak?->user?->name ?? '-',
+                'total' => (int) ($editorTerbanyak?->total ?? 0),
+            ],
         ]);
     }
 }

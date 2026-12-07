@@ -6,7 +6,6 @@
     {{-- BRAND --}}
     <div class="brand">
         <div class="lck-mark">LCK</div>
-
         <div>
             <b>LASER CUSTOM KEDIRI</b>
             <small>
@@ -121,7 +120,6 @@
                         </a>
                     </div>
                 </div>
-
             </div>
 
             {{-- EDITOR --}}
@@ -146,7 +144,10 @@
                             class="{{ request()->routeIs('meta.editor.selesaiDiedit*') ? 'active' : '' }}">
                             Selesai Diedit
                         </a>
-
+                        <a href="{{ route('meta.editor.ringkasanLeader') }}"
+                            class="{{ request()->routeIs('meta.editor.ringkasanLeader*') ? 'active' : '' }}">
+                            Ringkasan Editor
+                        </a>
                     </div>
                 </div>
 
