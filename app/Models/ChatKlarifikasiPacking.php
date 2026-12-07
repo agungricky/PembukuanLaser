@@ -88,4 +88,10 @@ class ChatKlarifikasiPacking extends Model
             'id'
         )->latest('id');
     }
+
+    // RELASI STATUS BACA SETIAP PENGGUNA
+    public function reads(): HasMany
+    {
+        return $this->hasMany(ChatKlarifikasiRead::class, 'chat_id', 'id');
+    }
 }

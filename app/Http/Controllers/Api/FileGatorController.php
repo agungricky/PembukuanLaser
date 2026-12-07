@@ -160,7 +160,7 @@ class FileGatorController extends Controller
      * Upload File
      *
      * Endpoin ini digunakan untuk mengunggah file ke folder tertentu
-     * di FileGator. 
+     * di FileGator.
      *
      * ### Header Request
      *
@@ -313,22 +313,33 @@ class FileGatorController extends Controller
     }
 
     #[ExcludeRouteFromDocs]
-    public function show(
-        Request $request,
-        FileGatorService $fileGatorService
-    ) {
+    public function show(Request $request, FileGatorService $fileGatorService)
+    {
         $validated = $request->validate([
             'path' => ['required', 'string', 'max:1024'],
         ]);
 
         $path = $validated['path'];
+
+        // VALIDASI PATH FILE
         abort_if(
             str_contains($path, '..') ||
-                str_starts_with($path, '/') ||
-                str_contains($path, '\\') ||
-                str_contains($path, "\0"),
+            str_starts_with($path, '/') ||
+            str_contains($path, '\\') ||
+            preg_match('/[\x00-\x1F\x7F]/', $path),
             400,
             'Path file tidak valid.'
+        );
+
+        // PEMBATASAN SIGNED URL LAMA KHUSUS MEDIA CHAT
+        $normalizedPath = strtoupper(preg_replace('~/+~', '/', $path));
+        $isChatMedia = $normalizedPath === 'CHAT_KLARIFIKASI_PACKING'
+            || str_starts_with($normalizedPath, 'CHAT_KLARIFIKASI_PACKING/');
+
+        abort_if(
+            $isChatMedia && !config('chat.legacy_media_enabled', false),
+            403,
+            'Gunakan endpoint media percakapan yang terautentikasi.'
         );
 
         $file = $fileGatorService->downloadFile($path);
@@ -341,11 +352,9 @@ class FileGatorController extends Controller
             'application/pdf',
         ];
 
-        $disposition = in_array(
-            $file['mime'],
-            $inlineTypes,
-            true
-        ) ? 'inline' : 'attachment';
+        $disposition = in_array($file['mime'], $inlineTypes, true)
+            ? 'inline'
+            : 'attachment';
 
         return response($file['content'], 200, [
             'Content-Type' => $file['mime'],
@@ -363,7 +372,7 @@ class FileGatorController extends Controller
         ]);
 
         try {
-            $result = $this->$driveService->delete($data['paths']);
+            $result = $driveService->delete($data['paths']);
 
             return response()->json([
                 'success' => true,
