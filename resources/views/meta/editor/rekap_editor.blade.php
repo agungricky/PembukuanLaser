@@ -9,20 +9,17 @@
                 <small class="text-muted">Pantau produktivitas dan penyelesaian pekerjaan setiap editor.</small>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <input type="month" class="form-control form-control-sm w-auto" id="filterBulan"
-                    value="{{ now()->format('Y-m') }}">
+                <input type="text" class="form-control form-control-sm w-auto" id="filterBulan"
+                    value="{{ now()->format('Y-m') }}" style="cursor: pointer;" readonly>
                 <select class="form-select form-select-sm w-auto" id="filterEditor">
                     <option value="all">Semua Editor</option>
-                    <option value="1">Riko</option>
-                    <option value="2">Andika</option>
-                    <option value="3">Favian</option>
-                    <option value="4">Ashar</option>
-                    <option value="5">Yazid</option>
+                    @foreach ($user as $item)
+                        <option value="{{ $item->id }}">{{ Str::title($item->name) }}</option>
+                    @endforeach
                 </select>
             </div>
         </div>
 
-        {{-- SUMMARY --}}
         <div class="row g-3 mb-4">
             <div class="col-6 col-lg-3">
                 <div class="card border shadow-sm h-100">
@@ -33,7 +30,7 @@
                                 <i class="bi bi-people"></i>
                             </span>
                         </div>
-                        <h3 class="fw-bold mb-1" id="totalEditor">0</h3>
+                        <h3 class="fw-bold mb-1">{{$user->count()}}</h3>
                         <small class="text-muted">Editor terdaftar</small>
                     </div>
                 </div>
@@ -47,7 +44,7 @@
                                 <i class="bi bi-check-circle"></i>
                             </span>
                         </div>
-                        <h3 class="fw-bold mb-1" id="totalSelesai">0</h3>
+                        <h3 class="fw-bold mb-1">{{$selesai}}</h3>
                         <small class="text-muted">Pekerjaan selesai</small>
                     </div>
                 </div>
@@ -61,7 +58,7 @@
                                 <i class="bi bi-hourglass-split"></i>
                             </span>
                         </div>
-                        <h3 class="fw-bold mb-1" id="totalBelumSelesai">0</h3>
+                        <h3 class="fw-bold mb-1">{{$belumSelesai}}</h3>
                         <small class="text-muted">Pekerjaan belum diselesaikan</small>
                     </div>
                 </div>
@@ -75,8 +72,8 @@
                                 <i class="bi bi-trophy"></i>
                             </span>
                         </div>
-                        <h3 class="fw-bold mb-1" id="topEditor">-</h3>
-                        <small class="text-muted" id="topEditorTotal">0 editan selesai</small>
+                        <h3 class="fw-bold mb-1">{{ Str::title($editorTerbanyak->editor->name ?? '-') }}</h3>
+                        <small class="text-muted">{{$editorTerbanyak->total}} editan selesai</small>
                     </div>
                 </div>
             </div>
@@ -287,12 +284,55 @@
         #tableMonitoring .day-value:hover {
             text-decoration: underline;
         }
+
+        /* Filter Bulan */
+        .month-picker .calendar-table tbody,
+        .month-picker .calendar-table thead tr:nth-child(2) {
+            display: none !important;
+        }
+
+        .month-picker .monthselect,
+        .month-picker .yearselect {
+            font-weight: normal !important;
+        }
     </style>
 @endpush
 
 @push('scripts')
     <script>
         $(document).ready(function() {
+
+            // Filter Bulan
+            $('#filterBulan').daterangepicker({
+                singleDatePicker: true,
+                showDropdowns: true,
+                autoUpdateInput: false,
+                startDate: moment().startOf('month'),
+                minYear: moment().year() - 2,
+                maxYear: moment().year(),
+                locale: {
+                    format: 'YYYY-MM',
+                    applyLabel: 'Pilih',
+                    cancelLabel: 'Batal',
+                    monthNames: [
+                        'Januari', 'Februari', 'Maret', 'April',
+                        'Mei', 'Juni', 'Juli', 'Agustus',
+                        'September', 'Oktober', 'November', 'Desember'
+                    ]
+                }
+            });
+            $('#filterBulan').data('daterangepicker').container.addClass('month-picker');
+            $('#filterBulan').on('show.daterangepicker', function(e, picker) {
+                picker.container.find('.monthselect, .yearselect').addClass('fw-normal');
+                picker.container.find('.calendar-table thead tr:nth-child(2), .calendar-table tbody')
+                    .hide();
+            });
+            $('#filterBulan').on('apply.daterangepicker', function(e, picker) {
+                const bulan = +picker.container.find('.monthselect').val();
+                const tahun = +picker.container.find('.yearselect').val();
+                $(this).val(moment([tahun, bulan, 1]).format('YYYY-MM')).trigger('change');
+            });
+
             // DATA DUMMY EDITOR
             const editors = [{
                     id: 1,
@@ -417,11 +457,11 @@
                                     : jumlah === 0
                                         ? '<span class="text-muted">0</span>'
                                         : `<a href="#" class="day-value"
-                                                                data-nama="${editor.nama}"
-                                                                data-tanggal="${String(index + 1).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}"
-                                                                data-jumlah="${jumlah}">
-                                                                ${jumlah}
-                                                            </a>`
+                                                                                                        data-nama="${editor.nama}"
+                                                                                                        data-tanggal="${String(index + 1).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}"
+                                                                                                        data-jumlah="${jumlah}">
+                                                                                                        ${jumlah}
+                                                                                                    </a>`
                                 }
                             </td>
                         `;
@@ -468,7 +508,6 @@
                 const ranking = [...data].sort((a, b) => b.total - a.total);
                 const top = ranking[0];
 
-                $('#totalEditor').text(data.length);
                 $('#totalSelesai').text(formatNumber(grandTotal));
                 $('#rataRata').text(average.toFixed(1));
                 $('#topEditor').text(top?.total > 0 ? top.nama : '-');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\PesananPerProduk;
 use App\Models\kategori;
 use App\Models\LaporanEditor;
+use App\Models\Pesanan;
 use App\Models\User;
 use App\Services\EditorMeta\EditorMetaService;
 use Carbon\Carbon;
@@ -256,7 +257,7 @@ class EditorMetaController extends Controller
 
     public function ringkasanLeader()
     {
-        return view('meta.editor.rekap_editor');
+        return view('meta.editor.rekap_editor', compact('user', 'selesai', 'belumSelesai', 'editorTerbanyak'));
     }
 
     public function ringkasanLeaderJson(Request $request)
@@ -269,6 +270,37 @@ class EditorMetaController extends Controller
                 Rule::exists('users', 'id')->where('role', 'editor'),
             ],
         ]);
+        
+                $user = User::where('role', 'editor')->where('platform', 'meta')->get();
+        $selesai = Pesanan::whereHas('pesanan_per_produk', function ($query) {
+            $query->whereDate('pengerjaan_editor_at', today());
+        })->where('status', 'proses')
+            ->where('platform', 'meta')
+            ->count();
+
+        $belumSelesai = Pesanan::whereHas('pesanan_per_produk', function ($query) {
+            $query->whereNull('pengerjaan_editor_at')
+                ->whereBetween('created_at', [
+                    now()->subDays(3)->startOfDay(),
+                    now()->endOfDay()
+                ]);
+        })->where('platform', 'meta')
+            ->where('status', 'proses')
+            ->get();
+
+        $editorTerbanyak = PesananPerProduk::with('editor')
+            ->whereNotNull('editor_id')
+            ->whereBetween('pengerjaan_editor_at', [
+                now()->startOfMonth(),
+                now()->endOfMonth()
+            ])
+            ->whereHas('pesanan', function ($query) {
+                $query->where('platform', 'meta');
+            })
+            ->selectRaw('editor_id, COUNT(*) as total')
+            ->groupBy('editor_id')
+            ->orderByDesc('total')
+            ->first();
 
         $tanggal = $request->tanggal;
         $editor = $request->editor;

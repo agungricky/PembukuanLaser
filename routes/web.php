@@ -368,7 +368,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             ->name('selesaikanTugas');
 
         // List Pekerjaan
-        Route::get('/{kategori}', 'datapesanan')->whereNumber('kategori');
+        Route::get('/{kategori}', 'datapesanan')->whereNumber('kategori')->name('json');;
         Route::get('/pekerjaan/{kategori}', 'pekerjaan')->whereNumber('kategori')->name('pekerjaan');
         Route::post('/simpan-pekerjaan', 'simpanPekerjaan')->name('simpanPekerjaan');
 
