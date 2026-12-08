@@ -240,7 +240,7 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::post('/tasks/{id}/selesai', [ProduksiController::class, 'taskdone'])->name('penugasan.done');
     });
 
-    Route::middleware(['role:gudang,pegawai'])->group(function () {
+    Route::middleware(['role:gudang,pegawai,manager'])->group(function () {
         Route::get('/kategori-produk/{id}', [GudangController::class, 'kategorishow'])->name('gudang.kategori.json');
         Route::get('/produk-sku', [ProdukController::class, 'produkshow'])->name('produk.json');
         Route::post('/cetak-resi/pesanan', [PesananController::class, 'cetakResi'])->name('pesanan.cetak-resi');
