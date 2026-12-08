@@ -1,5 +1,5 @@
 <header class="top">
-
+    @include('meta.layout.chat_notification')
     <div class="avatar-wrapper">
 
         {{-- AVATAR --}}
@@ -21,7 +21,7 @@
 
                 {{-- ROLE PENGGUNA --}}
                 <small>
-                    {{ request()->routeIs('advertiser.*')
+                    {{ auth()->user()->role === 'advertiser'
                         ? 'ADVERTISER'
                         : 'ADMIN LOGISTIK' }}
                 </small>

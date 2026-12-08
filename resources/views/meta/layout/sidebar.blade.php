@@ -1,6 +1,6 @@
 {{-- IDENTIFIKASI HALAMAN ADVERTISER --}}
 @php
-    $isAdvertiser = request()->routeIs('advertiser.*');
+    $isAdvertiser = auth()->user()->role === 'advertiser';
 @endphp
 <aside class="sidebar">
     {{-- BRAND --}}
@@ -66,6 +66,13 @@
                 class="{{ request()->routeIs('advertiser.ringkasan.*') ? 'active' : '' }}">
                 <i class="bi bi-bar-chart-line ic"></i>
                 <span>Ringkasan META</span>
+            </a>
+
+            {{-- SEMUA PESANAN --}}
+            <a href="{{ route('advertiser.pesanan.index') }}"
+                class="{{ request()->routeIs('advertiser.pesanan.*', 'meta.pesanan.rincian') ? 'active' : '' }}">
+                <i class="bi bi-card-checklist ic"></i>
+                <span>Semua Pesanan</span>
             </a>
         @else
             {{-- MENU ADMIN LOGISTIK --}}

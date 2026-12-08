@@ -32,6 +32,7 @@ use App\Http\Controllers\Advertiser\DanaIklanController as AdvertiserDanaIklanCo
 use App\Http\Controllers\Advertiser\PerformaCSController as AdvertiserPerformaCSController;
 use App\Http\Controllers\Advertiser\PerformaProdukController as AdvertiserPerformaProdukController;
 use App\Http\Controllers\Advertiser\RingkasanController as AdvertiserRingkasanController;
+use App\Http\Controllers\Advertiser\PesananController as AdvertiserPesananController;
 use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
 use App\Http\Controllers\Meta\ChatKlarifikasiController;
 use App\Http\Controllers\Api\ChatKlarifikasiMediaController;
@@ -92,6 +93,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::get('/{chatId}', 'show')->whereNumber('chatId')->name('show');
             Route::post('/{chatId}/pesan', 'send')->whereNumber('chatId')->name('send');
             Route::post('/{chatId}/dibaca', 'markRead')->whereNumber('chatId')->name('mark-read');
+            Route::get('/{chatId}/mentionable-users', 'mentionableUsers')->whereNumber('chatId')->name('mentionable-users');
         });
 
     // ===================== PACKING ===================== //
@@ -342,13 +344,20 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         })->name('docs.logout');
     });
 
+    // ===================== RINCIAN PESANAN META ===================== //
+    Route::middleware(['role:pegawai,advertiser'])
+        ->prefix('meta')
+        ->controller(MetaController::class)
+        ->name('meta.')
+        ->group(function () {
+            Route::get('/pesanan/rincian/{no_pesanan}', 'rincianPesanan')
+                ->name('pesanan.rincian');
+        });
+
     // ===================== ADMIN META ===================== //
     Route::middleware(['auth', 'role:pegawai'])->prefix('meta')
         ->controller(MetaController::class)->name('meta.')->group(function () {
             Route::get('/', 'dashboard')->name('dashboard');
-
-            // Rincian
-            Route::get('/pesanan/rincian/{no_pesanan}', 'rincianPesanan')->name('pesanan.rincian');
 
             // Halaman pesanan
             Route::get('/pesanan/{proses}', 'pesananView')->name('pesanan');
@@ -544,6 +553,15 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
                     // PERBANDINGAN BULANAN
                     Route::get('/comparison', 'comparison')->name('comparison');
                 });
+
+            // SEMUA PESANAN ADVERTISER
+            Route::prefix('pesanan')
+                ->controller(AdvertiserPesananController::class)
+                ->name('pesanan.')
+                ->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/data', 'data')->name('data');
+                });
         });
 
     // ===================== CHAT KLARIFIKASI META ===================== //
@@ -582,6 +600,11 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
                 // Autocomplete mention
                 Route::get('/{chatId}/mentionable-users', 'mentionableUsers')
                     ->whereNumber('chatId')->name('mentionable-users');
+
+                Route::post('/{chatId}/typing', [ChatKlarifikasiPackingController::class, 'typing'])
+                    ->whereNumber('chatId')
+                    ->middleware('throttle:60,1')
+                    ->name('typing');
             });
         });
 });

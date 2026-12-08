@@ -10,7 +10,6 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
-        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
     ->withBroadcasting(
@@ -25,11 +24,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'auth.middleware' => \App\Http\Middleware\AuthMiddleware::class,
             'role' => \App\Http\Middleware\RoleOnly::class,
         ]);
-
         $middleware->api(append: [
             RestrictDeveloperTrialToken::class,
         ]);
-
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

@@ -6,6 +6,8 @@ use App\Events\ChatKlarifikasiPesanDibaca;
 use App\Events\ChatKlarifikasiInboxBerubah;
 use App\Events\ChatKlarifikasiPesanDikirim;
 use App\Events\ChatKlarifikasiMentionDiterima;
+use App\Events\ChatKlarifikasiNotifikasiBaru;
+use App\Events\ChatKlarifikasiTyping;
 use App\Http\Controllers\Controller;
 use App\Models\ChatKlarifikasiPacking;
 use App\Models\PesanChatKlarifikasiPacking;
@@ -281,6 +283,7 @@ class ChatKlarifikasiPackingController extends Controller
             $this->broadcastSafely($result['message']);
             $this->broadcastInboxSafely($result['chat']);
             $this->broadcastMentionSafely($result['message']);
+            $this->broadcastNotificationSafely($result['message']);
         }
         $chat = $result['chat']->fresh(['packing:id,name', 'cs:id,name']);
         $firstMessage = $result['message'] ?? null;
@@ -317,7 +320,15 @@ class ChatKlarifikasiPackingController extends Controller
         ]);
 
         $chat->unsetRelation('pesanan');
-        $messagesQuery = $chat->pesan()->with(['pengirim:id,name', 'mentions:id,pesan_id,user_id', 'mentions.user:id,name,role']);
+        $messagesQuery = $chat->pesan()->with([
+            'pengirim:id,name',
+            'mentions:id,pesan_id,user_id',
+            'mentions.user:id,name,role',
+            'replyTo' => fn ($query) => $query
+                ->where('chat_id', $chatId)
+                ->select('id', 'chat_id', 'pengirim_user_id', 'pesan', 'media_name', 'media_mime'),
+            'replyTo.pengirim:id,name',
+        ]);
 
         if (isset($validated['before_id'])) {
             $messagesQuery->where('id', '<', (int) $validated['before_id']);
@@ -359,6 +370,7 @@ class ChatKlarifikasiPackingController extends Controller
             'media' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'max:10240'],
             // Opsional supaya Flutter versi lama tetap bisa mengirim pesan.
             'client_message_id' => ['sometimes', 'nullable', 'uuid'],
+            'reply_to_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
             'mentions' => ['sometimes', 'array', 'max:20'],
             'mentions.*' => ['required', 'integer', 'min:1'],
         ]);
@@ -375,11 +387,11 @@ class ChatKlarifikasiPackingController extends Controller
         $userId = (int) $request->user()->id;
         $uuid = $validated['client_message_id'] ?? null;
         $mentionIds = $this->normalizeMentionIds($validated['mentions'] ?? []);
-
+        $replyToId = isset($validated['reply_to_id']) ? (int) $validated['reply_to_id'] : null;
         try {
             // Lock satu baris chat menyerialkan request kirim dan tutup chat.
             // Unique index di DB menjadi lapisan keamanan tambahan.
-            $result = DB::transaction(function () use ($chatId, $userId, $isiPesan, $uuid, $request, $media, $fileGatorService, $mentionIds) {
+            $result = DB::transaction(function () use ($chatId, $userId, $isiPesan, $uuid, $request, $media, $fileGatorService, $mentionIds, $replyToId) {
                 $lockedChat = ChatKlarifikasiPacking::query()
                     ->whereKey($chatId)
                     ->lockForUpdate()
@@ -387,6 +399,20 @@ class ChatKlarifikasiPackingController extends Controller
 
                 if (!$this->accessService->canAccessChat($request->user(), $lockedChat)) {
                     return ['state' => 'forbidden'];
+                }
+
+                // VALIDASI PESAN YANG DIBALAS
+                if ($replyToId !== null) {
+                    $replyExists = PesanChatKlarifikasiPacking::query()
+                        ->where('id', $replyToId)
+                        ->where('chat_id', $lockedChat->id)
+                        ->exists();
+
+                    if (!$replyExists) {
+                        throw ValidationException::withMessages([
+                            'reply_to_id' => ['Pesan yang dibalas tidak tersedia dalam percakapan ini.'],
+                        ]);
+                    }
                 }
 
                 // Retry ID yang sama: kembalikan pesan sebelumnya, bukan buat pesan baru.
@@ -399,7 +425,8 @@ class ChatKlarifikasiPackingController extends Controller
                         ->first();
 
                     if ($existing) {
-                        if (!$this->matchesRetry($existing, $isiPesan, $media, $mentionIds)) {
+                        if (!$this->matchesRetry($existing, $isiPesan, $media, $mentionIds)
+                            || (int) $existing->reply_to_id !== (int) $replyToId) {
                             return ['state' => 'conflict'];
                         }
 
@@ -427,6 +454,7 @@ class ChatKlarifikasiPackingController extends Controller
                     'pesan' => $isiPesan,
                 ]);
                 $message->client_message_id = $uuid;
+                $message->reply_to_id = $replyToId;
                 $message->save();
                 $this->mentionService->storeMentions($request->user(), $message, $mentionIds);
                 $this->storeChatMedia($message, $media, $fileGatorService);
@@ -479,6 +507,7 @@ class ChatKlarifikasiPackingController extends Controller
             $this->broadcastSafely($message);
             $this->broadcastInboxSafely($message->chat);
             $this->broadcastMentionSafely($message);
+            $this->broadcastNotificationSafely($message);
         }
 
         // Jangan sertakan relasi chat/pesanan internal pada payload pesan.
@@ -679,7 +708,16 @@ class ChatKlarifikasiPackingController extends Controller
     private function prepareMessage(PesanChatKlarifikasiPacking $message): PesanChatKlarifikasiPacking
     {
         $message->unsetRelation('chat');
-        return $message->load(['pengirim:id,name', 'mentions:id,pesan_id,user_id', 'mentions.user:id,name,role']);
+
+        return $message->load([
+            'pengirim:id,name',
+            'mentions:id,pesan_id,user_id',
+            'mentions.user:id,name,role',
+            'replyTo' => fn ($query) => $query
+                ->where('chat_id', $message->chat_id)
+                ->select('id', 'chat_id', 'pengirim_user_id', 'pesan', 'media_name', 'media_mime'),
+            'replyTo.pengirim:id,name',
+        ]);
     }
 
     // Cegah retry UUID yang jelas berbeda tanpa mengubah kontrak API lama.
@@ -776,5 +814,89 @@ class ChatKlarifikasiPackingController extends Controller
                 'error' => $e->getMessage(),
             ]);
         }
+    }
+
+    // NOTIFIKASI PESAN BARU
+    private function broadcastNotificationSafely(PesanChatKlarifikasiPacking $message): void
+    {
+        try {
+            $message->loadMissing('chat.pesanan');
+            $chat = $message->chat;
+            if (!$chat) return;
+
+            $recipients = $this->accessService->eligibleUsers()->get()
+                ->filter(fn (User $user) =>
+                    (int) $user->id !== (int) $message->pengirim_user_id
+                    && $this->accessService->canSubscribeChat($user, $chat)
+                )
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->values()
+                ->all();
+
+            if ($recipients) {
+                event(new ChatKlarifikasiNotifikasiBaru(
+                    (int) $chat->id,
+                    (int) $message->id,
+                    $recipients
+                ));
+            }
+        } catch (Throwable $e) {
+            Log::warning('Broadcast notifikasi chat gagal', [
+                'pesan_id' => $message->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    // INDIKATOR SEDANG MENGETIK
+    public function typing(Request $request, int $chatId): JsonResponse
+    {
+        $user = $request->user();
+
+        if (!$user || !$this->accessService->canUseChat($user)) {
+            return $this->forbidden();
+        }
+
+        $chat = ChatKlarifikasiPacking::find($chatId);
+
+        if (!$chat) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Chat tidak ditemukan.',
+            ], 404);
+        }
+
+        if (!$this->accessService->canSubscribeChat($user, $chat)) {
+            return $this->forbidden();
+        }
+
+        if ($chat->status === 'selesai') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Chat sudah selesai.',
+            ], 409);
+        }
+
+        $validated = $request->validate([
+            'typing' => ['required', 'boolean'],
+        ]);
+
+        try {
+            event(new ChatKlarifikasiTyping(
+                (int) $chat->id,
+                (int) $user->id,
+                $user->name,
+                (bool) $validated['typing']
+            ));
+        } catch (Throwable $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Realtime tidak tersedia.',
+            ], 503);
+        }
+
+        return response()->json(['success' => true]);
     }
 }

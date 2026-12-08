@@ -268,6 +268,29 @@
 
                 }
 
+                // INDIKATOR CHAT KLARIFIKASI
+                function renderChat(item) {
+                    if (!item.chat_id) return '';
+
+                    const unread = Number(item.jumlah_belum_dibaca) || 0;
+                    const mentions = Number(item.jumlah_mention_belum_dibaca) || 0;
+                    const warna = unread > 0 ? 'text-primary' : 'text-muted';
+                    const label = unread > 0 ? `${unread} pesan baru` : 'Chat';
+
+                    return `
+                        <a href="#" class="order-chat-link ${warna}
+                            text-decoration-none d-inline-flex align-items-center gap-1"
+                            data-pesanan="${escapeHtml(item.no_pesanan)}"
+                            style="font-size:11px; line-height:1.4;">
+                            <i class="bi bi-chat-dots"></i>
+                            <span>${label}</span>
+                            ${mentions > 0
+                                ? '<span class="text-danger fw-semibold ms-1">@Anda</span>'
+                                : ''}
+                        </a>
+                    `;
+                }
+
                 // Render Card Pesanan
                 function renderPesanan(item) {
                     const produkList = item.pesanan_per_produk ?? [];
@@ -296,6 +319,7 @@
                                         <strong>
                                             ${escapeHtml(noPesanan)}
                                         </strong>
+                                        ${renderChat(item)}
                                     </span>
                                     <span>&bull;</span>
                                     <span>
@@ -590,6 +614,37 @@
 
                     window.location.href = url;
                 });
+
+                // BUKA RINCIAN DAN POPUP CHAT
+                $(document).on('click', '.order-chat-link', function(e) {
+                    e.preventDefault();
+
+                    const noPesanan = $(this).attr('data-pesanan');
+                    const url = "{{ route('meta.pesanan.rincian', ':no_pesanan') }}"
+                        .replace(':no_pesanan', encodeURIComponent(noPesanan));
+
+                    window.location.href = url + '?chat=1';
+                });
+
+                // REALTIME INDIKATOR CHAT
+                let chatReloadTimer;
+
+                function reloadChatIndicators() {
+                    clearTimeout(chatReloadTimer);
+                    chatReloadTimer = setTimeout(function() {
+                        table.ajax.reload(null, false);
+                    }, 350);
+                }
+
+                if (window.Echo) {
+                    const currentUserId = @json(auth()->id());
+
+                    window.Echo.private(`chat-inbox-user.${currentUserId}`)
+                        .listen('.chat.inbox.berubah', reloadChatIndicators);
+
+                    window.Echo.connector.pusher.connection
+                        .bind('connected', reloadChatIndicators);
+                }
 
             });
         </script>

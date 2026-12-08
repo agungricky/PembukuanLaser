@@ -32,3 +32,16 @@ Broadcast::channel('chat-inbox-user.{userId}', function ($user, $userId) {
 
     return app(ChatAccessService::class)->canUseChat($user);
 }, ['guards' => ['web', 'sanctum']]);
+
+// CHANNEL STATUS ONLINE CHAT
+Broadcast::channel('chat-presence', function ($user) {
+    if (!app(ChatAccessService::class)->canUseChat($user)) {
+        return false;
+    }
+
+    return [
+        'id' => (int) $user->id,
+        'name' => $user->name,
+        'role' => $user->role,
+    ];
+}, ['guards' => ['web', 'sanctum']]);

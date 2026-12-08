@@ -1,26 +1,41 @@
 @extends('meta.layout.index')
 @section('content')
+    @php
+        $canShowChat = filled($data->pesanan->noPesanan ?? null)
+            && ($data->pesanan->platform ?? '') === 'meta'
+            && app(\App\Services\Meta\ChatAccessService::class)->canUseChat(auth()->user());
+    @endphp
     <div class="detail-pesanan">
         <div class="detail-heading">
             <div class="detail-heading-left">
-                <a href="{{ route('meta.pesanan', 'all') }}" class="detail-btn detail-btn-secondary">
+                <a href="{{ $isAdvertiser ? route('advertiser.pesanan.index') : route('meta.pesanan', 'all') }}"
+                    class="detail-btn detail-btn-secondary">
                     <i class="bi bi-arrow-left"></i>
                     Kembali
                 </a>
                 <h4 class="detail-title">Rincian Pesanan</h4>
                 <div class="detail-actions">
-                    <button type="button" class="detail-btn detail-btn-primary">
-                        <i class="bi bi-pencil-square"></i>
-                        Edit Pesanan
+                    {{-- CHAT KLARIFIKASI --}}
+                    <button type="button" class="detail-btn detail-btn-secondary" id="editorChatToggle">
+                        <i class="bi bi-chat-dots"></i>
+                        Chat
                     </button>
-                    <button type="button" class="detail-btn detail-btn-warning">
-                        <i class="bi bi-exclamation-triangle"></i>
-                        Masukkan Cek
-                    </button>
-                    <button type="button" class="detail-btn detail-btn-secondary">
-                        <i class="bi bi-printer"></i>
-                        Cetak Resi
-                    </button>
+
+                    {{-- KHUSUS ADMIN LOGISTIK --}}
+                    @unless($isAdvertiser)
+                        <button type="button" class="detail-btn detail-btn-primary">
+                            <i class="bi bi-pencil-square"></i>
+                            Edit Pesanan
+                        </button>
+                        <button type="button" class="detail-btn detail-btn-warning">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            Masukkan Cek
+                        </button>
+                        <button type="button" class="detail-btn detail-btn-secondary">
+                            <i class="bi bi-printer"></i>
+                            Cetak Resi
+                        </button>
+                    @endunless
                 </div>
             </div>
             <span class="detail-status status-proses">PROSES</span>
@@ -95,25 +110,28 @@
                                 </div>
                             </div>
 
-                            {{-- NAMA PEMBELI --}}
-                            <div class="detail-info-row">
-                                <span class="detail-label">Pembeli</span>
-                                <div class="detail-value">
-                                    {{ Str::title($pembeli->namaPembeli ?? '-') }}
+                            @unless($isAdvertiser)
+                                {{-- NAMA PEMBELI --}}
+                                <div class="detail-info-row">
+                                    <span class="detail-label">Pembeli</span>
+                                    <div class="detail-value">
+                                        {{ Str::title($pembeli->namaPembeli ?? '-') }}
+                                    </div>
                                 </div>
-                            </div>
 
-                            {{-- NOMOR HP --}}
-                            <div class="detail-info-row">
-                                <span class="detail-label">No. HP</span>
-                                <div class="detail-value">
-                                    <strong>{{ $pembeli->phone ?? '-' }}</strong>
-                                    <button type="button" class="detail-copy ms-1" data-copy="{{ $pembeli->phone ?? '' }}"
-                                        data-tooltip="Copy Text" aria-label="Salin nomor HP">
-                                        <i class="bi bi-clipboard"></i>
-                                    </button>
+                                {{-- NOMOR HP --}}
+                                <div class="detail-info-row">
+                                    <span class="detail-label">No. HP</span>
+                                    <div class="detail-value">
+                                        <strong>{{ $pembeli->phone ?? '-' }}</strong>
+                                        <button type="button" class="detail-copy ms-1"
+                                            data-copy="{{ $pembeli->phone ?? '' }}"
+                                            data-tooltip="Copy Text" aria-label="Salin nomor HP">
+                                            <i class="bi bi-clipboard"></i>
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
+                            @endunless
 
                             {{-- TANGGAL ORDER --}}
                             <div class="detail-info-row">
@@ -139,7 +157,7 @@
                                     </button>
 
                                     {{-- BUKTI BAYAR --}}
-                                    @if (!empty($pembayaran->bukti_bayar))
+                                    @if (!$isAdvertiser && !empty($pembayaran->bukti_bayar))
                                         <span class="vr text-secondary"></span>
                                         <button type="button" class="border-0 bg-transparent p-0 text-primary fw-medium"
                                             style="font-size: 12px;" data-src="{{ $pembayaran->bukti_bayar }}"
@@ -206,6 +224,7 @@
                                 </div>
                             </div>
 
+                            @unless($isAdvertiser)
                             {{-- HEADER ALAMAT PENGIRIMAN --}}
                             <div class="detail-info-row">
                                 <span class="detail-label">Alamat Pengiriman</span>
@@ -285,6 +304,7 @@
                                     </div>
                                 </div>
                             </div>
+                            @endunless
                         </div>
 
                         {{-- INFORMASI KANAN --}}
@@ -1750,6 +1770,9 @@
             </div>
         </div>
     </div>
+    @if ($canShowChat)
+        @include('meta.components.chat_klarifikasi', ['chatOrderNumber' => $data->pesanan->noPesanan, 'chatProductId' => null])
+    @endif
 @endsection
 
 

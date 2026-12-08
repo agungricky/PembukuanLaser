@@ -58,6 +58,11 @@ Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
             // Media percakapan
             Route::get('/media/{pesanId}', [ChatKlarifikasiMediaController::class, 'show'])
                 ->whereNumber('pesanId')->name('media');
+
+            Route::post('/{chatId}/typing', [ChatKlarifikasiPackingController::class, 'typing'])
+                ->whereNumber('chatId')
+                ->middleware('throttle:60,1')
+                ->name('typing');
         });
 
     Route::middleware(['role:cs'])->group(function () {

@@ -38,12 +38,29 @@ class MetaController extends Controller
 
     public function rincianPesanan(string $no_pesanan)
     {
+        $user = auth()->user();
+
+        // VALIDASI HAK AKSES
+        abort_unless(
+            $user && $user->aktif
+            && $user->platform === 'meta'
+            && in_array($user->role, ['pegawai', 'advertiser'], true),
+            403
+        );
+
+        // VALIDASI PESANAN META
+        Pesanan::query()
+            ->where('no_pesanan', $no_pesanan)
+            ->where('platform', 'meta')
+            ->firstOrFail();
+
         $data = json_decode(json_encode(
             $this->pesananAppService->edit($no_pesanan)
         ));
 
         $desaId = $data->informasiPembeli->address->desa ?? null;
         $alamat = filled($desaId) ? $this->wilayahIndo->alamatLengkap($desaId) : null;
+
         if (isset($data->informasiPembeli->address)) {
             $data->informasiPembeli->address->namaProvinsi = $alamat->provinsi->name ?? null;
             $data->informasiPembeli->address->namaKabupatenKota = $alamat->kabupaten_kota->name ?? null;
@@ -51,9 +68,9 @@ class MetaController extends Controller
             $data->informasiPembeli->address->namaDesa = $alamat->desa->name ?? null;
         }
 
-        // dd($data);
+        $isAdvertiser = $user->role === 'advertiser';
 
-        return view('meta.pesanan.rincian', compact('data', 'alamat'));
+        return view('meta.pesanan.rincian', compact('data', 'alamat', 'isAdvertiser'));
     }
 
     public function pesananView(string $proses)

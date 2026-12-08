@@ -22,6 +22,7 @@ class PesanChatKlarifikasiPacking extends Model
         'media_mime',
         'media_size',
         'dibaca_at',
+        'reply_to_id',
     ];
 
     protected $casts = [
@@ -93,5 +94,17 @@ class PesanChatKlarifikasiPacking extends Model
         return route('meta.chat.media', [
             'pesanId' => $this->id,
         ]);
+    }
+
+    // PESAN ASLI YANG DIBALAS
+    public function replyTo()
+    {
+        return $this->belongsTo(self::class, 'reply_to_id');
+    }
+
+    // DAFTAR BALASAN TERHADAP PESAN
+    public function replies()
+    {
+        return $this->hasMany(self::class, 'reply_to_id');
     }
 }

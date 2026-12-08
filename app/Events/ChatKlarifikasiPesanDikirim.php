@@ -19,6 +19,14 @@ class ChatKlarifikasiPesanDikirim implements ShouldBroadcastNow
     {
         $pesan->loadMissing('pengirim');
 
+        // AMBIL PESAN ASLI YANG DIBALAS
+        $reply = $pesan->reply_to_id
+            ? $pesan->replyTo()
+                ->where('chat_id', $pesan->chat_id)
+                ->with('pengirim:id,name')
+                ->first()
+            : null;
+
         $this->data = [
             'id' => (int) $pesan->id,
             'chat_id' => (int) $pesan->chat_id,
@@ -30,6 +38,22 @@ class ChatKlarifikasiPesanDikirim implements ShouldBroadcastNow
             'media_web_url' => $pesan->media_web_url,
             'media_name' => $pesan->media_name,
             'media_mime' => $pesan->media_mime,
+
+            // INFORMASI REPLY PESAN
+            'reply_to_id' => $reply ? (int) $reply->id : null,
+            'reply_to' => $reply ? [
+                'id' => (int) $reply->id,
+                'chat_id' => (int) $reply->chat_id,
+                'pengirim_user_id' => (int) $reply->pengirim_user_id,
+                'pesan' => $reply->pesan,
+                'media_name' => $reply->media_name,
+                'media_mime' => $reply->media_mime,
+                'pengirim' => [
+                    'id' => (int) $reply->pengirim_user_id,
+                    'name' => $reply->pengirim?->name,
+                ],
+            ] : null,
+
             'mentions' => $pesan->mentions()
                 ->with('user:id,name,role')
                 ->get(['id', 'pesan_id', 'user_id'])
