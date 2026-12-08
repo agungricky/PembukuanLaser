@@ -50,9 +50,14 @@ return [
     ],
 
     'google_sheets' => [
-    'webhook_url' => env('GOOGLE_SHEETS_WEBHOOK_URL'),
-    'secret' => env('GOOGLE_SHEETS_SECRET'),
-    'spreadsheet_url' => env('GOOGLE_SHEETS_URL'),
-    'tab' => env('GOOGLE_SHEETS_TAB', 'Sheet1'),
-],
+        'webhook_url' => env('GOOGLE_SHEETS_WEBHOOK_URL'),
+        'secret' => env('GOOGLE_SHEETS_SECRET'),
+        'spreadsheet_url' => env('GOOGLE_SHEETS_URL'),
+        'tab' => env('GOOGLE_SHEETS_TAB', 'Sheet1'),
+    ],
+
+    'mengantar' => [
+        'base_url' => env('MENGANTAR_BASE_URL'),
+        'api_key' => env('MENGANTAR_API_KEY'),
+    ],
 ];

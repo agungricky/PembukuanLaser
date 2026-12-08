@@ -355,10 +355,11 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
 
             Route::get('/pengajuan-resi', 'pengajuanResi')->name('pengajuan-resi');
             Route::get('/pengajuan-resi/json', 'pengajuanResi_json')->name('pengajuan-resi.json');
-        });
+    });
 
     // ===================== EDITOR META ===================== //
-    Route::prefix('meta/editor')->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
+    Route::middleware(['auth', 'role:editor'])->prefix('meta/editor')
+        ->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
         // Halaman Editor Awal
         Route::get('/', 'index')->name('ambilPekerjaan');
 
@@ -385,6 +386,8 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         // Leader CS
         Route::get('/ringkasan', 'ringkasanLeader')->name('ringkasanLeader');
         Route::get('/ringkasan/json', 'ringkasanLeaderJson')->name('ringkasanLeader.json');
+        Route::get('/ringkasan/detail/json', 'ringkasanLeaderDetailJson')->name('ringkasanLeader.detail.json');
+        Route::post('/ringkasan/crate', 'createLaporan')->name('ringkasanLeader.create');
     });
 
     // ===================== ADVERTISER META ===================== //

@@ -12,3 +12,9 @@ Schedule::command('meta:generate-leads')
     ->dailyAt('00:00')
     ->timezone('Asia/Jakarta')
     ->withoutOverlapping();
+
+Schedule::command('editor:laporan-minggu')
+    ->sundays()
+    ->at('06:00')
+    ->timezone('Asia/Jakarta')
+    ->withoutOverlapping();

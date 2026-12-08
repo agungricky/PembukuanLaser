@@ -756,7 +756,7 @@ textarea:focus-visible {
     display: flex;
 }
 
-.modal {
+.modalcover > .modal {
     width: 100%;
     max-width: 840px;
     max-height: 92vh;

@@ -189,11 +189,12 @@ class MetaController extends Controller
             ->addColumn('aksi', function ($row) {
                 return '
                 <button type="button"
-                    class="btn btn-outline-primary btn-sm btn-rincian"
+                    class="btn btn-sm text-primary border border-primary
+                        fw-medium btn-rincian pesanan-proses-rincian"
                     data-id="' . e($row->id) . '"
                     data-pesanan="' . e($row->no_pesanan) . '">
 
-                    <i class="bi bi-file-earmark-text me-1"></i>
+                    <i class="bi bi-file-earmark-text"></i>
                     Rincian
 
                 </button>

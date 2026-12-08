@@ -12,7 +12,7 @@
                 <input type="text" class="form-control form-control-sm w-auto" id="filterBulan"
                     value="{{ now()->format('Y-m') }}" style="cursor: pointer;" readonly>
                 <select class="form-select form-select-sm w-auto" id="filterEditor">
-                    <option value="all">Semua Editor</option>
+                    <option value="">Semua Editor</option>
                     @foreach ($user as $item)
                         <option value="{{ $item->id }}">{{ Str::title($item->name) }}</option>
                     @endforeach
@@ -20,17 +20,18 @@
             </div>
         </div>
 
+        {{-- CARD --}}
         <div class="row g-3 mb-4">
             <div class="col-6 col-lg-3">
                 <div class="card border shadow-sm h-100">
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <small class="text-muted">Total Editor</small>
-                            <span class="bg-primary-subtle text-primary rounded-3 p-2">
+                            <span class="bg-primary-subtle text-primary rounded-3 p-2 d-inline-flex align-items-center justify-content-center lh-1 align-self-center">
                                 <i class="bi bi-people"></i>
                             </span>
                         </div>
-                        <h3 class="fw-bold mb-1">{{$user->count()}}</h3>
+                        <h3 class="fw-bold mb-1" id="totalEditor">-</h3>
                         <small class="text-muted">Editor terdaftar</small>
                     </div>
                 </div>
@@ -40,11 +41,11 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <small class="text-muted">Total Selesai</small>
-                            <span class="bg-success-subtle text-success rounded-3 p-2">
+                            <span class="bg-success-subtle text-success rounded-3 p-2 d-inline-flex align-items-center justify-content-center lh-1 align-self-center">
                                 <i class="bi bi-check-circle"></i>
                             </span>
                         </div>
-                        <h3 class="fw-bold mb-1">{{$selesai}}</h3>
+                        <h3 class="fw-bold mb-1" id="totalSelesai">-</h3>
                         <small class="text-muted">Pekerjaan selesai</small>
                     </div>
                 </div>
@@ -54,11 +55,11 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <small class="text-muted">Total Belum Selesai</small>
-                            <span class="bg-warning-subtle text-warning rounded-3 p-2">
+                            <span class="bg-warning-subtle text-warning rounded-3 p-2 d-inline-flex align-items-center justify-content-center lh-1 align-self-center">
                                 <i class="bi bi-hourglass-split"></i>
                             </span>
                         </div>
-                        <h3 class="fw-bold mb-1">{{$belumSelesai}}</h3>
+                        <h3 class="fw-bold mb-1" id="belumSelesai">-</h3>
                         <small class="text-muted">Pekerjaan belum diselesaikan</small>
                     </div>
                 </div>
@@ -68,12 +69,12 @@
                     <div class="card-body">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <small class="text-muted">Editor Terbanyak</small>
-                            <span class="bg-info-subtle text-info rounded-3 p-2">
+                            <span class="bg-info-subtle text-info rounded-3 p-2 d-inline-flex align-items-center justify-content-center lh-1 align-self-center">
                                 <i class="bi bi-trophy"></i>
                             </span>
                         </div>
-                        <h3 class="fw-bold mb-1">{{ Str::title($editorTerbanyak->editor->name ?? '-') }}</h3>
-                        <small class="text-muted">{{$editorTerbanyak->total}} editan selesai</small>
+                        <h3 class="fw-bold mb-1" id="editorTerbanyak">-</h3>
+                        <small class="text-muted" id="totalEditorTerbanyak">-</small>
                     </div>
                 </div>
             </div>
@@ -84,7 +85,8 @@
             <div class="card-header bg-white py-3">
                 <div class="d-flex align-items-center justify-content-between">
                     <div class="d-flex align-items-center gap-3">
-                        <span class="bg-primary-subtle text-primary rounded-3 p-2">
+                        <span
+                            class="bg-primary-subtle text-primary rounded-3 p-2 d-inline-flex align-items-center justify-content-center lh-1 align-self-center">
                             <i class="bi bi-calendar3 fs-5"></i>
                         </span>
                         <div>
@@ -92,44 +94,91 @@
                             <small class="text-muted">Jumlah pekerjaan selesai setiap tanggal.</small>
                         </div>
                     </div>
-                    <span class="small text-muted" id="periodeLabel"></span>
+                    <span class="small text-muted" id="periodeLabel">
+                        {{ $ringkasan->periode->translatedFormat('F Y') }}
+                    </span>
                 </div>
             </div>
             <div class="card-body p-0">
                 <div class="table-responsive">
                     <table class="table table-bordered table-hover table-sm align-middle text-center mb-0"
                         id="tableMonitoring">
-                        <thead class="table-light" id="monitoringHead"></thead>
-                        <tbody id="monitoringBody"></tbody>
-                        <tfoot class="table-light fw-bold" id="monitoringFoot"></tfoot>
+                        <thead class="table-light" id="monitoringHead">
+                            <tr>
+                                <th class="editor-name">Nama Editor</th>
+                                @for ($i = 1; $i <= $ringkasan->rekapHarian->jumlahHari; $i++)
+                                    <th class="{{ $ringkasan->periode->copy()->day($i)->isSunday() ? 'text-danger' : '' }}">
+                                        {{ sprintf('%02d', $i) }}
+                                    </th>
+                                @endfor
+                                <th class="editor-total">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="monitoringBody">
+                            @forelse ($ringkasan->rekapHarian->data as $editor)
+                                <tr>
+                                    <td class="editor-name fw-semibold">
+                                        {{ Str::title($editor->nama) }}
+                                    </td>
+                                    @foreach ($editor->harian as $hari => $total)
+                                        <td class="{{ $total > 0 ? 'text-primary' : 'text-muted' }}">
+                                            {{ $total ?? '-' }}
+                                        </td>
+                                    @endforeach
+                                    <td class="editor-total fw-bold">
+                                        {{ $editor->total }}
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="{{ $ringkasan->rekapHarian->jumlahHari + 2 }}" class="text-muted py-4">
+                                        Tidak ada data editor.
+                                    </td>
+                                </tr>
+                            @endforelse
+                        </tbody>
+                        <tfoot class="table-light fw-bold" id="monitoringFoot">
+                            <tr>
+                                <td class="editor-name">Total</td>
+                                @foreach ($ringkasan->rekapHarian->totalHarian as $total)
+                                    <td class="{{ $total > 0 ? '' : 'text-muted' }}">
+                                        {{ $total ?? '-' }}
+                                    </td>
+                                @endforeach
+                                <td class="editor-total">
+                                    {{ $ringkasan->rekapHarian->totalBulanan }}
+                                </td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>
             <div class="card-footer bg-white">
                 <small class="text-muted">
                     <i class="bi bi-info-circle me-1"></i>
-                    Klik angka untuk melihat detail pengerjaan editor.
+                    Data berdasarkan laporan harian yang telah diverifikasi.
                 </small>
             </div>
         </div>
 
         {{-- RANKING EDITOR --}}
         <div class="row g-3">
-            {{-- RANKING HARIAN --}}
+            {{-- Laporan Harian --}}
             <div class="col-12 col-lg-5">
                 <div class="card border shadow-sm h-100">
                     <div class="card-header bg-white py-3">
                         <div class="d-flex align-items-center justify-content-between gap-2">
                             <div class="d-flex align-items-center gap-3">
-                                <span class="bg-primary-subtle text-primary rounded-3 p-2">
+                                <span class="bg-primary-subtle text-primary rounded-3 p-2 d-inline-flex align-items-center justify-content-center lh-1 align-self-center">
                                     <i class="bi bi-calendar-check fs-5"></i>
                                 </span>
                                 <div>
-                                    <h6 class="fw-semibold mb-0">Peringkat Editor Harian</h6>
+                                    <h6 class="fw-semibold mb-0">Laporan Editor Harian</h6>
                                     <small class="text-muted">Pekerjaan selesai per hari.</small>
                                 </div>
                             </div>
-                            <button type="button" class="btn btn-success btn-sm" id="verifikasiEditor">
+                            <button type="button" class="btn btn-primary btn-sm" id="kirimLaporan"
+                                @disabled($laporan || !now('Asia/Jakarta')->gt(today('Asia/Jakarta')->setHour(15)))>
                                 <i class="bi bi-patch-check me-1"></i>
                                 Verifikasi
                             </button>
@@ -144,37 +193,12 @@
                                     <th class="text-muted fw-normal text-end">Selesai</th>
                                 </tr>
                             </thead>
-                            <tbody>
-                                <tr>
-                                    <td class="text-center py-2">1</td>
-                                    <td class="fw-semibold">Riko</td>
-                                    <td class="text-end fw-semibold">45</td>
-                                </tr>
-                                <tr>
-                                    <td class="text-center py-2">2</td>
-                                    <td class="fw-semibold">Favian</td>
-                                    <td class="text-end fw-semibold">40</td>
-                                </tr>
-                                <tr>
-                                    <td class="text-center py-2">3</td>
-                                    <td class="fw-semibold">Andika</td>
-                                    <td class="text-end fw-semibold">32</td>
-                                </tr>
-                                <tr>
-                                    <td class="text-center py-2">4</td>
-                                    <td class="fw-semibold">Yazid</td>
-                                    <td class="text-end fw-semibold">28</td>
-                                </tr>
-                                <tr>
-                                    <td class="text-center py-2">5</td>
-                                    <td class="fw-semibold">Ashar</td>
-                                    <td class="text-end fw-semibold">20</td>
-                                </tr>
+                            <tbody id="laporanHarian">
                             </tbody>
                             <tfoot class="border-top">
                                 <tr>
                                     <td colspan="2" class="fw-bold pt-3">Total Selesai</td>
-                                    <td class="text-end fw-bold pt-3">165</td>
+                                    <td class="text-end fw-bold pt-3" id="totalLaporanHarian">0</td>
                                 </tr>
                             </tfoot>
                         </table>
@@ -187,7 +211,7 @@
                 <div class="card border shadow-sm h-100">
                     <div class="card-header bg-white py-3">
                         <div class="d-flex align-items-center gap-3">
-                            <span class="bg-warning-subtle text-warning rounded-3 p-2">
+                            <span class="bg-warning-subtle text-warning rounded-3 p-2 d-inline-flex align-items-center justify-content-center lh-1 align-self-center">
                                 <i class="bi bi-trophy fs-5"></i>
                             </span>
                             <div>
@@ -203,36 +227,38 @@
     </div>
 
     {{-- MODAL DETAIL --}}
-    <div class="modal fade" id="modalDetailEditor" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+    <div class="modal fade modal-detail-editor" id="modalDetailEditor" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h6 class="modal-title fw-semibold">Detail Pengerjaan Editor</h6>
+                    <div>
+                        <h6 class="modal-title fw-semibold">Detail Perproduk Editor</h6>
+                        <small class="text-muted">
+                            <span id="detailNama">-</span> · <span id="detailTanggal">-</span> ·
+                            <span id="detailJumlah">0 editan</span>
+                        </small>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body">
-                    <table class="table table-sm align-middle mb-0">
-                        <tbody>
-                            <tr>
-                                <td class="text-muted">Nama Editor</td>
-                                <td>:</td>
-                                <td class="fw-semibold" id="detailNama">-</td>
-                            </tr>
-                            <tr>
-                                <td class="text-muted">Tanggal</td>
-                                <td>:</td>
-                                <td id="detailTanggal">-</td>
-                            </tr>
-                            <tr>
-                                <td class="text-muted">Total Selesai</td>
-                                <td>:</td>
-                                <td class="fw-bold text-success" id="detailJumlah">0</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
+                <div class="modal-body p-0">
+                    <div class="table-responsive">
+                        <table id="tableDetailEditor" class="table table-sm table-hover align-middle mb-0 w-100">
+                            <thead class="table-light">
+                                <tr class="small">
+                                    <th>BATAS KIRIM</th>
+                                    <th>NO. PESANAN</th>
+                                    <th>PRODUK</th>
+                                    <th>VARIASI</th>
+                                    <th>SKU / KATEGORI</th>
+                                    <th class="text-center">QTY</th>
+                                    <th>CS</th>
+                                    <th class="text-center">JENIS</th>
+                                    <th class="text-center">AKSI</th>
+                                </tr>
+                            </thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
         </div>
@@ -241,6 +267,94 @@
 
 @push('styles')
     <style>
+        #modalDetailEditor .modal-dialog {
+            min-height: calc(100vh - 1rem);
+        }
+
+        #modalDetailEditor .modal-content {
+            background: #fff;
+            color: #212529;
+            border: 1px solid rgba(0, 0, 0, .12);
+            border-radius: 1rem;
+            box-shadow: 0 1rem 3rem rgba(0, 0, 0, .2);
+            overflow: hidden;
+        }
+
+        #modalDetailEditor .modal-header,
+        #modalDetailEditor .modal-footer {
+            border-color: #dee2e6;
+        }
+
+        #modalDetailEditor .table {
+            --bs-table-bg: #fff;
+            --bs-table-color: #212529;
+            --bs-table-hover-bg: #f8f9fa;
+            --bs-table-hover-color: #212529;
+            margin-bottom: 0;
+        }
+
+        #modalDetailEditor .table-light {
+            --bs-table-bg: #f8f9fa;
+            --bs-table-color: #212529;
+        }
+
+        #modalDetailEditor .table > :not(caption) > * > * {
+            border-color: #dee2e6;
+        }
+
+            #modalDetailEditor .dt-container .dt-layout-row {
+                align-items: center;
+                margin: 0;
+                padding: .35rem .75rem;
+                gap: .4rem;
+            }
+
+            #modalDetailEditor .dt-container .dt-layout-cell {
+                padding: 0;
+            }
+
+            #modalDetailEditor .dt-container .dt-length,
+            #modalDetailEditor .dt-container .dt-search,
+            #modalDetailEditor .dt-container .dt-info {
+                color: #212529;
+                font-size: .8rem;
+            }
+
+            #modalDetailEditor .dt-container .dt-search input,
+            #modalDetailEditor .dt-container .dt-length select {
+                border: 1px solid #ced4da;
+                border-radius: .375rem;
+                padding: .25rem .5rem;
+                color: #212529;
+                background: #fff;
+            }
+
+            #modalDetailEditor .dt-container .dt-search label,
+            #modalDetailEditor .dt-container .dt-length label {
+                margin-bottom: 0;
+            }
+
+            #modalDetailEditor .dt-container .dt-info {
+                padding-top: 0;
+            }
+
+            #modalDetailEditor .dt-container .dt-paging {
+                margin-top: 0;
+            }
+
+            #modalDetailEditor .dt-container .dt-paging .dt-paging-button {
+                background: #0d6efd !important;
+                border-color: #0d6efd !important;
+                color: #fff !important;
+            }
+
+            #modalDetailEditor .dt-container .dt-paging .dt-paging-button:hover,
+            #modalDetailEditor .dt-container .dt-paging .dt-paging-button.current {
+                background: #084298 !important;
+                border-color: #084298 !important;
+                color: #fff !important;
+            }
+
         #tableMonitoring {
             font-size: .8rem;
             white-space: nowrap;
@@ -301,8 +415,225 @@
 @push('scripts')
     <script>
         $(document).ready(function() {
+            let laporanHarian = [];
 
-            // Filter Bulan
+            const formatNumber = value => Number(value ?? 0).toLocaleString('id-ID');
+            const formatName = value => String(value ?? '-')
+                .trim()
+                .toLocaleLowerCase('id-ID')
+                .replace(/(^|\s)\p{L}/gu, letter => letter.toLocaleUpperCase('id-ID'));
+            const escapeHtml = value => $('<div>').text(value ?? '').html();
+            let detailTable = null;
+            let detailFilter = {};
+
+            function renderDetailDate(data, type) {
+                if (!data) return type === 'display' ? '<span class="text-muted">-</span>' : '';
+                if (type !== 'display') return data;
+                return new Date(`${data}T00:00:00`).toLocaleDateString('id-ID');
+            }
+
+            function loadEditorDetail(editorId, nama, tanggal, jumlah) {
+                detailFilter = {
+                    editor: editorId,
+                    tanggal: moment(tanggal, 'DD/MM/YYYY').format('YYYY-MM-DD')
+                };
+
+                $('#detailNama').text(nama);
+                $('#detailTanggal').text(tanggal);
+                $('#detailJumlah').text(`${formatNumber(jumlah)} editan`);
+                const rincianBaseUrl = @json(url('/meta/editor/rincian'));
+
+                if (!detailTable) {
+                    detailTable = $('#tableDetailEditor').DataTable({
+                        processing: true,
+                        serverSide: false,
+                        searching: true,
+                        ordering: true,
+                        autoWidth: false,
+                        lengthChange: true,
+                        pageLength: 10,
+                        lengthMenu: [10, 25, 50, 100],
+                        layout: {
+                            topStart: 'pageLength',
+                            topEnd: 'search',
+                            bottomStart: 'info',
+                            bottomEnd: 'paging'
+                        },
+                        ajax: {
+                            url: "{{ route('meta.editor.ringkasanLeader.detail.json') }}",
+                            type: 'GET',
+                            data: function(data) {
+                                data.editor = detailFilter.editor;
+                                data.tanggal = detailFilter.tanggal;
+                            },
+                            error: function(xhr) {
+                                $('#tableDetailEditor tbody').html(`<tr><td colspan="9" class="text-center text-danger py-4">${escapeHtml(xhr.responseJSON?.message ?? 'Detail perproduk gagal dimuat.')}</td></tr>`);
+                            }
+                        },
+                        columns: [{
+                                data: 'batas_kirim_at',
+                                name: 'batas_kirim_at',
+                                className: 'px-2 py-2 text-center text-nowrap',
+                                render: renderDetailDate
+                            },
+                            {
+                                data: 'no_pesanan',
+                                name: 'no_pesanan',
+                                className: 'px-2 py-2 fw-bold text-nowrap'
+                            },
+                            {
+                                data: 'nama_produk',
+                                name: 'nama_produk',
+                                className: 'px-2 py-2',
+                                render: escapeHtml
+                            },
+                            {
+                                data: 'variasi',
+                                name: 'variasi',
+                                defaultContent: '-',
+                                className: 'px-2 py-2'
+                            },
+                            {
+                                data: null,
+                                name: 'sku',
+                                className: 'px-2 py-2',
+                                render: function(data, type, row) {
+                                    const sku = row.sku || '-';
+                                    const kategori = row.kategori || 'Belum Punya Kategori';
+                                    if (type !== 'display') return `${sku} ${kategori}`;
+                                    return `<div class="fw-semibold text-nowrap">${escapeHtml(sku)}</div><small class="text-muted">${escapeHtml(kategori)}</small>`;
+                                }
+                            },
+                            {
+                                data: 'jumlah',
+                                name: 'jumlah',
+                                className: 'text-center px-2 py-2'
+                            },
+                            {
+                                data: 'cs',
+                                name: 'cs',
+                                defaultContent: '-',
+                                className: 'px-2 py-2 text-capitalize'
+                            },
+                            {
+                                data: 'sku',
+                                name: 'sku',
+                                orderable: false,
+                                className: 'px-2 py-2 text-center',
+                                render: function(data) {
+                                    return String(data ?? '').trim().toUpperCase().endsWith('C')
+                                        ? '<span class="badge bg-primary">CUSTOM</span>'
+                                        : '<span class="badge bg-success">NON CUSTOM</span>';
+                                }
+                            },
+                            {
+                                data: 'id_per_produk',
+                                name: 'id_per_produk',
+                                orderable: false,
+                                searchable: false,
+                                className: 'text-center px-2 py-2',
+                                render: function(data) {
+                                    const url = `${rincianBaseUrl}/${encodeURIComponent(data)}`;
+                                    return `<a href="${url}" class="btn btn-sm btn-outline-primary text-nowrap">
+                                        <i class="bi bi-file-earmark-text me-1"></i>Rincian
+                                    </a>`;
+                                }
+                            }
+                        ],
+                        language: {
+                            emptyTable: 'Tidak ada perproduk pada tanggal ini.',
+                            zeroRecords: 'Perproduk tidak ditemukan.'
+                        }
+                    });
+                } else {
+                    detailTable.ajax.reload(null, false);
+                }
+
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetailEditor')).show();
+            }
+
+            function renderMonitoring(rekap, periode) {
+                const bulan = moment(periode);
+                const jumlahHari = Number(rekap?.jumlahHari ?? bulan.daysInMonth());
+                const editors = rekap?.data ?? [];
+                const totalHarian = rekap?.totalHarian ?? [];
+
+                $('#periodeLabel').text(bulan.format('MMMM YYYY'));
+
+                let header = '<tr><th class="editor-name">Nama Editor</th>';
+                for (let hari = 1; hari <= jumlahHari; hari++) {
+                    const tanggal = bulan.clone().date(hari);
+                    header +=
+                        `<th class="${tanggal.day() === 0 ? 'text-danger' : ''}">${String(hari).padStart(2, '0')}</th>`;
+                }
+                $('#monitoringHead').html(header + '<th class="editor-total">Total</th></tr>');
+
+                let body = '';
+                editors.forEach(editor => {
+                    const namaEditor = formatName(editor.nama);
+                    body += `<tr><td class="editor-name fw-semibold">${escapeHtml(namaEditor)}</td>`;
+                    for (let hari = 1; hari <= jumlahHari; hari++) {
+                        const nilai = editor.harian?.[hari] ?? null;
+                        const isi = nilai === null ?
+                            '<span class="text-muted">-</span>' :
+                            Number(nilai) > 0 ?
+                             `<a href="#" class="day-value" data-editor-id="${editor.id}" data-nama="${escapeHtml(namaEditor)}" data-tanggal="${bulan.clone().date(hari).format('DD/MM/YYYY')}" data-jumlah="${nilai}">${formatNumber(nilai)}</a>` :
+                            '<span class="text-muted">0</span>';
+                        body += `<td>${isi}</td>`;
+                    }
+                    body += `<td class="editor-total fw-bold">${formatNumber(editor.total)}</td></tr>`;
+                });
+
+                if (!body) {
+                    body =
+                        `<tr><td colspan="${jumlahHari + 2}" class="text-muted py-4">Tidak ada data editor.</td></tr>`;
+                }
+                $('#monitoringBody').html(body);
+
+                let footer = '<tr><td class="editor-name">Total</td>';
+                for (let hari = 1; hari <= jumlahHari; hari++) {
+                    const nilai = totalHarian[hari] ?? null;
+                    footer +=
+                        `<td class="${nilai === null ? 'text-muted' : ''}">${nilai === null ? '-' : formatNumber(nilai)}</td>`;
+                }
+                $('#monitoringFoot').html(
+                    `${footer}<td class="editor-total">${formatNumber(rekap?.totalBulanan)}</td></tr>`);
+            }
+
+            function renderRanking(rekap) {
+                const editors = [...(rekap?.data ?? [])].sort((a, b) => Number(b.total) - Number(a.total));
+                const maxTotal = Math.max(...editors.map(editor => Number(editor.total)), 1);
+
+                if (!editors.length) {
+                    $('#rankingEditor').html(
+                        '<div class="text-muted text-center py-4">Tidak ada data editor.</div>');
+                    return;
+                }
+
+                const html = editors.map((editor, index) => {
+                    const total = Number(editor.total);
+                    const percentage = total / maxTotal * 100;
+                    return `<div class="d-flex align-items-center gap-3 ${index === editors.length - 1 ? '' : 'mb-3'}">
+                        <span class="text-muted small fw-semibold">${index + 1}.</span>
+                        <div class="rounded-circle bg-primary-subtle text-primary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 34px; height: 34px;">
+                            ${escapeHtml(formatName(editor.nama).charAt(0).toUpperCase())}
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="small fw-semibold">${escapeHtml(formatName(editor.nama))}</span>
+                                <span class="small fw-semibold">${formatNumber(total)} editan</span>
+                            </div>
+                            <div class="progress" style="height: 7px;">
+                                <div class="progress-bar ${index === 0 ? 'bg-success' : 'bg-primary'}" style="width: ${percentage}%;"></div>
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('');
+
+                $('#rankingEditor').html(html);
+            }
+
+            // Tampilan Filter Bulan
             $('#filterBulan').daterangepicker({
                 singleDatePicker: true,
                 showDropdowns: true,
@@ -333,245 +664,121 @@
                 $(this).val(moment([tahun, bulan, 1]).format('YYYY-MM')).trigger('change');
             });
 
-            // DATA DUMMY EDITOR
-            const editors = [{
-                    id: 1,
-                    nama: 'Riko'
-                },
-                {
-                    id: 2,
-                    nama: 'Andika'
-                },
-                {
-                    id: 3,
-                    nama: 'Favian'
-                },
-                {
-                    id: 4,
-                    nama: 'Ashar'
-                },
-                {
-                    id: 5,
-                    nama: 'Yazid'
-                }
-            ];
+            // Filter Bulan dan Editor
+            $('#filterBulan, #filterEditor').on('change', function() {
+                $.ajax({
+                    url: "{{ route('meta.editor.ringkasanLeader.json') }}",
+                    type: 'GET',
+                    data: {
+                        bulan: $('#filterBulan').val(),
+                        editor: $('#filterEditor').val()
+                    },
+                    success: function(response) {
+                        // Card Statistik
+                        const card = response.card;
+                        $('#totalEditor').text(card.user.length);
+                        $('#totalSelesai').text(card.selesai.length);
+                        $('#belumSelesai').text(card.belumSelesai.length);
+                        $('#editorTerbanyak').addClass('text-capitalize').text(card
+                            .editorTerbanyak?.editor?.name ?? '-');
+                        $('#totalEditorTerbanyak').text((card.editorTerbanyak?.total ?? 0) +
+                            ' Editan');
 
-            const formatNumber = value => Number(value).toLocaleString('id-ID');
-            const modalDetail = bootstrap.Modal.getOrCreateInstance(
-                document.getElementById('modalDetailEditor')
-            );
+                        laporanHarian = response.laporanHarian ?? [];
+                        let html = [];
+                        let total = 0;
+                        $.each(laporanHarian, function(index, item) {
+                            total += Number(item.total);
+                            html.push(`
+                                <tr>
+                                    <td class="text-center py-2">${index + 1}</td>
+                                    <td class="fw-semibold">${escapeHtml(formatName(item.nama))}</td>
+                                    <td class="text-end fw-semibold">${Number(item.total)}</td>
+                                </tr>
+                            `);
+                        });
 
-            // GENERATE DATA DUMMY
-            function generateData(year, month) {
-                const totalDays = new Date(year, month, 0).getDate();
-                const today = new Date();
-
-                return editors.map(editor => {
-                    const daily = [];
-
-                    for (let day = 1; day <= totalDays; day++) {
-                        const date = new Date(year, month - 1, day);
-                        let jumlah = null;
-
-                        if (date <= today) {
-                            jumlah = date.getDay() === 0 ?
-                                0 :
-                                15 + ((editor.id * 17 + day * 13 + month * 7 + year) % 36);
-                        }
-
-                        daily.push(jumlah);
+                        $('#laporanHarian').html(html.join(''));
+                        $('#totalLaporanHarian').text(total);
+                        renderMonitoring(response.rekapHarian, response.periode);
+                        renderRanking(response.rekapHarian);
+                    },
+                    error: function(xhr) {
+                        console.error(xhr.responseJSON ?? xhr.responseText);
+                        $('#rankingEditor').html(
+                            '<div class="text-danger text-center py-4">Data ringkasan gagal dimuat.</div>'
+                            );
                     }
-
-                    return {
-                        ...editor,
-                        daily: daily,
-                        total: daily.reduce((sum, value) => sum + (value ?? 0), 0)
-                    };
                 });
-            }
+            });
+            $('#filterBulan').trigger('change');
 
-            // RENDER MONITORING
-            function renderMonitoring() {
-                const periode = $('#filterBulan').val();
-                const filterEditor = $('#filterEditor').val();
-
-                if (!periode) return;
-
-                const [year, month] = periode.split('-').map(Number);
-                const totalDays = new Date(year, month, 0).getDate();
-                const periodeText = new Date(year, month - 1, 1)
-                    .toLocaleDateString('id-ID', {
-                        month: 'long',
-                        year: 'numeric'
-                    });
-
-                $('#periodeLabel').text(periodeText);
-
-                let data = generateData(year, month);
-
-                if (filterEditor !== 'all') {
-                    data = data.filter(editor => editor.id === Number(filterEditor));
-                }
-
-                // TABLE HEADER
-                let header = `
-                    <tr>
-                        <th class="editor-name">Nama Editor</th>
-                `;
-
-                for (let day = 1; day <= totalDays; day++) {
-                    const isSunday = new Date(year, month - 1, day).getDay() === 0;
-
-                    header += `
-                        <th class="${isSunday ? 'text-danger' : ''}">
-                            ${String(day).padStart(2, '0')}
-                        </th>
-                    `;
-                }
-
-                header += '<th class="editor-total">Total</th></tr>';
-                $('#monitoringHead').html(header);
-
-                // TABLE BODY
-                let body = '';
-                const dailyTotals = Array(totalDays).fill(0);
-                const dailyAvailable = Array(totalDays).fill(false);
-                let grandTotal = 0;
-
-                data.forEach(editor => {
-                    body += `
-                        <tr>
-                            <td class="editor-name fw-semibold">${editor.nama}</td>
-                    `;
-
-                    editor.daily.forEach((jumlah, index) => {
-                        if (jumlah !== null) {
-                            dailyTotals[index] += jumlah;
-                            dailyAvailable[index] = true;
-                        }
-
-                        body += `
-                            <td>
-                                ${jumlah === null
-                                    ? '<span class="text-muted">-</span>'
-                                    : jumlah === 0
-                                        ? '<span class="text-muted">0</span>'
-                                        : `<a href="#" class="day-value"
-                                                                                                        data-nama="${editor.nama}"
-                                                                                                        data-tanggal="${String(index + 1).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}"
-                                                                                                        data-jumlah="${jumlah}">
-                                                                                                        ${jumlah}
-                                                                                                    </a>`
-                                }
-                            </td>
-                        `;
-                    });
-
-                    grandTotal += editor.total;
-                    body += `
-                        <td class="editor-total fw-bold">
-                            ${formatNumber(editor.total)}
-                        </td>
-                    </tr>`;
-                });
-
-                $('#monitoringBody').html(body);
-
-                // TABLE FOOTER
-                let footer = '<tr><td class="editor-name">Total</td>';
-
-                dailyTotals.forEach((jumlah, index) => {
-                    footer += `<td>${dailyAvailable[index] ? formatNumber(jumlah) : '-'}</td>`;
-                });
-
-                footer += `
-                    <td class="editor-total">${formatNumber(grandTotal)}</td>
-                </tr>`;
-
-                $('#monitoringFoot').html(footer);
-
-                // SUMMARY
-                let workDays = 0;
-
-                for (let day = 1; day <= totalDays; day++) {
-                    const date = new Date(year, month - 1, day);
-
-                    if (date <= new Date() && date.getDay() !== 0) {
-                        workDays++;
-                    }
-                }
-
-                const average = data.length && workDays ?
-                    grandTotal / (data.length * workDays) :
-                    0;
-
-                const ranking = [...data].sort((a, b) => b.total - a.total);
-                const top = ranking[0];
-
-                $('#totalSelesai').text(formatNumber(grandTotal));
-                $('#rataRata').text(average.toFixed(1));
-                $('#topEditor').text(top?.total > 0 ? top.nama : '-');
-                $('#topEditorTotal').text(`${formatNumber(top?.total ?? 0)} editan selesai`);
-
-                // RENDER RANKING
-                renderRanking(ranking);
-            }
-
-            // RANKING EDITOR
-            function renderRanking(data) {
-                const maxTotal = Math.max(...data.map(editor => editor.total), 1);
-                let html = '';
-
-                data.forEach((editor, index) => {
-                    const percentage = editor.total / maxTotal * 100;
-
-                    html += `
-                        <div class="d-flex align-items-center gap-3 ${index === data.length - 1 ? '' : 'mb-3'}">
-                            <span class="text-muted small fw-semibold">${index + 1}.</span>
-
-                            <div class="rounded-circle bg-primary-subtle text-primary
-                                d-flex align-items-center justify-content-center flex-shrink-0"
-                                style="width: 34px; height: 34px;">
-                                ${editor.nama.charAt(0)}
-                            </div>
-
-                            <div class="flex-grow-1">
-                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <span class="small fw-semibold">${editor.nama}</span>
-                                    <span class="small fw-semibold">
-                                        ${formatNumber(editor.total)} editan
-                                    </span>
-                                </div>
-
-                                <div class="progress" style="height: 7px;">
-                                    <div class="progress-bar ${index === 0 ? 'bg-success' : 'bg-primary'}"
-                                        style="width: ${percentage}%;">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                });
-
-                $('#rankingEditor').html(html);
-            }
-
-            // FILTER
-            $('#filterBulan, #filterEditor').on('change', renderMonitoring);
-
-            // DETAIL EDITOR
             $(document).on('click', '.day-value', function(event) {
                 event.preventDefault();
-
-                $('#detailNama').text($(this).data('nama'));
-                $('#detailTanggal').text($(this).data('tanggal'));
-                $('#detailJumlah').text(`${$(this).data('jumlah')} editan`);
-
-                modalDetail.show();
+                loadEditorDetail(
+                    $(this).data('editor-id'),
+                    $(this).data('nama'),
+                    $(this).data('tanggal'),
+                    $(this).data('jumlah')
+                );
             });
 
-            // INITIAL LOAD
-            renderMonitoring();
+            // Kirim Laporan Harian
+            $('#kirimLaporan').on('click', function() {
+                Swal.fire({
+                    title: 'Kirim Laporan?',
+                    text: 'Pastikan data pengerjaan editor hari ini sudah benar.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Kirim',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#198754',
+                    cancelButtonColor: '#6c757d',
+                    reverseButtons: true
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    $.ajax({
+                        type: "POST",
+                        url: "{{ route('meta.editor.ringkasanLeader.create') }}",
+                        data: {
+                            _token: "{{ csrf_token() }}",
+                            laporan: laporanHarian
+                        },
+                        dataType: "json",
+                        beforeSend: function() {
+                            Swal.fire({
+                                title: 'Mengirim Laporan...',
+                                allowOutsideClick: false,
+                                allowEscapeKey: false,
+                                didOpen: () => Swal.showLoading()
+                            });
+                        },
+                        success: function(response) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Berhasil!',
+                                text: response.message ??
+                                    'Laporan harian berhasil disimpan.',
+                                confirmButtonColor: '#198754',
+                                allowOutsideClick: false,
+                                allowEscapeKey: false
+                            }).then(() => {
+                                window.location.reload();
+                            });
+                        },
+                        error: function(xhr) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Gagal!',
+                                text: xhr.responseJSON?.message ??
+                                    'Terjadi kesalahan saat mengirim laporan.',
+                                confirmButtonColor: '#dc3545'
+                            });
+                        }
+                    });
+                });
+            });
         });
     </script>
 @endpush

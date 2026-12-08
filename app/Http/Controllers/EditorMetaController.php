@@ -8,6 +8,7 @@ use App\Models\LaporanEditor;
 use App\Models\Pesanan;
 use App\Models\User;
 use App\Services\EditorMeta\EditorMetaService;
+use App\Services\EditorMeta\LeaderEditorService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,7 +19,8 @@ use Illuminate\Validation\Rule;
 class EditorMetaController extends Controller
 {
     public function __construct(
-        protected EditorMetaService $editorMetaService
+        protected EditorMetaService $editorMetaService,
+        protected LeaderEditorService $leaderEditorService
     ) {}
 
     public function index(Request $request)
@@ -58,10 +60,12 @@ class EditorMetaController extends Controller
 
     public function rincian(int $idPerproduk)
     {
+        $canViewAllEditors = in_array(Auth::user()?->role, ['pegawai', 'manager', 'developer'], true);
+
         $perproduk = PesananPerProduk::query()
             ->with(['pesanan.user', 'editorRequests', 'reqfoto'])
             ->where('id_per_produk', $idPerproduk)
-            ->where('editor_id', Auth::id())
+            ->when(! $canViewAllEditors, fn($query) => $query->where('editor_id', Auth::id()))
             ->firstOrFail();
 
         $perproduk->reqfoto->each(function ($foto) {
@@ -255,97 +259,104 @@ class EditorMetaController extends Controller
         ]);
     }
 
-    public function ringkasanLeader()
+    public function ringkasanLeader(Request $request)
     {
-        return view('meta.editor.rekap_editor', compact('user', 'selesai', 'belumSelesai', 'editorTerbanyak'));
+        $user = User::where('role', 'editor')->where('platform', 'meta')->get();
+        $request->merge(['bulan' => $request->input('bulan', now()->format('Y-m'))]);
+        $request->validate([
+            'bulan' => ['required', 'date_format:Y-m'],
+            'editor' => [
+                'nullable',
+                'integer',
+                Rule::exists('users', 'id')->where(fn($query) => $query
+                    ->where('role', 'editor')
+                    ->where('platform', 'meta')),
+            ],
+        ]);
+
+        $ringkasan = $this->leaderEditorService->ringkasan($request);
+        $laporan = LaporanEditor::whereDate('tanggal', today())->exists();
+
+        return view('meta.editor.rekap_editor', compact('user', 'laporan', 'ringkasan'));
     }
 
     public function ringkasanLeaderJson(Request $request)
     {
         $request->validate([
-            'tanggal' => ['nullable', 'date_format:Y-m'],
+            'bulan' => ['nullable', 'date_format:Y-m'],
             'editor' => [
                 'nullable',
                 'integer',
-                Rule::exists('users', 'id')->where('role', 'editor'),
+                Rule::exists('users', 'id')->where(fn($query) => $query
+                    ->where('role', 'editor')
+                    ->where('platform', 'meta')),
             ],
         ]);
-        
-                $user = User::where('role', 'editor')->where('platform', 'meta')->get();
-        $selesai = Pesanan::whereHas('pesanan_per_produk', function ($query) {
-            $query->whereDate('pengerjaan_editor_at', today());
-        })->where('status', 'proses')
-            ->where('platform', 'meta')
-            ->count();
 
-        $belumSelesai = Pesanan::whereHas('pesanan_per_produk', function ($query) {
-            $query->whereNull('pengerjaan_editor_at')
-                ->whereBetween('created_at', [
-                    now()->subDays(3)->startOfDay(),
-                    now()->endOfDay()
-                ]);
-        })->where('platform', 'meta')
-            ->where('status', 'proses')
-            ->get();
+        $data = $this->leaderEditorService->ringkasan($request);
+        return response()->json($data);
+    }
 
-        $editorTerbanyak = PesananPerProduk::with('editor')
-            ->whereNotNull('editor_id')
-            ->whereBetween('pengerjaan_editor_at', [
-                now()->startOfMonth(),
-                now()->endOfMonth()
-            ])
+    public function ringkasanLeaderDetailJson(Request $request)
+    {
+        $request->validate([
+            'tanggal' => ['required', 'date_format:Y-m-d'],
+            'editor' => [
+                'required',
+                'integer',
+                Rule::exists('users', 'id')->where(fn($query) => $query
+                    ->where('role', 'editor')
+                    ->where('platform', 'meta')),
+            ],
+        ]);
+
+        $perproduk = PesananPerProduk::query()
+            ->with(['pesanan.user', 'produk.kategori'])
+            ->where('editor_id', $request->integer('editor'))
+            ->whereDate('pengerjaan_editor_at', $request->input('tanggal'))
             ->whereHas('pesanan', function ($query) {
                 $query->where('platform', 'meta');
             })
-            ->selectRaw('editor_id, COUNT(*) as total')
-            ->groupBy('editor_id')
-            ->orderByDesc('total')
-            ->first();
+            ->get();
 
-        $tanggal = $request->tanggal;
-        $editor = $request->editor;
+        return DataTables::of($perproduk)
+            ->addColumn('cs', fn($row) => $row->pesanan?->user?->name ?? '-')
+            ->addColumn('kategori', fn($row) => $row->produk?->kategori?->nama_kategori ?? 'Belum Punya Kategori')
+            ->addColumn('batas_kirim_at', fn($row) => $row->pesanan?->batas_kirim_at?->format('Y-m-d'))
+            ->skipPaging()
+            ->make(true);
+    }
 
-        // QUERY LAPORAN EDITOR
-        $query = LaporanEditor::query()
-            ->when($tanggal, function ($query) use ($tanggal) {
-                $periode = Carbon::createFromFormat('!Y-m', $tanggal);
+    public function createLaporan(Request $request)
+    {
+        $request->validate([
+            'laporan' => ['required', 'array', 'min:1'],
+            'laporan.*.id' => [
+                'required',
+                'integer',
+                'distinct',
+                Rule::exists('users', 'id')->where(fn($query) => $query
+                    ->where('role', 'editor')
+                    ->where('platform', 'meta')),
+            ],
+            'laporan.*.total' => ['required', 'integer', 'min:0'],
+        ]);
 
-                $query->whereBetween('tanggal', [
-                    $periode->copy()->startOfMonth()->toDateString(),
-                    $periode->copy()->endOfMonth()->toDateString(),
-                ]);
-            })
-            ->when($editor, function ($query) use ($editor) {
-                $query->where('user_id', $editor);
-            });
-
-        // TOTAL EDITOR
-        $totalEditor = User::where('role', 'editor')
-            ->when($editor, fn($query) => $query->where('id', $editor))
-            ->count();
-
-        // TOTAL SELESAI
-        $totalSelesai = (clone $query)->sum('terselesaikan');
-
-        // RATA-RATA HARIAN PER EDITOR
-        $rataRata = (clone $query)->avg('terselesaikan') ?? 0;
-
-        // EDITOR TERBANYAK
-        $editorTerbanyak = (clone $query)
-            ->selectRaw('user_id, SUM(terselesaikan) as total')
-            ->with('user:id,name')
-            ->groupBy('user_id')
-            ->orderByDesc('total')
-            ->first();
+        foreach ($request->laporan as $item) {
+            LaporanEditor::updateOrCreate(
+                [
+                    'user_id' => $item['id'],
+                    'tanggal' => today(),
+                ],
+                [
+                    'terselesaikan' => $item['total'],
+                ]
+            );
+        }
 
         return response()->json([
-            'total_editor' => $totalEditor,
-            'total_selesai' => (int) $totalSelesai,
-            'rata_rata' => round($rataRata, 1),
-            'editor_terbanyak' => [
-                'nama' => $editorTerbanyak?->user?->name ?? '-',
-                'total' => (int) ($editorTerbanyak?->total ?? 0),
-            ],
+            'success' => true,
+            'message' => 'Laporan Harian Berhasil diBuat Terimakasih'
         ]);
     }
 }

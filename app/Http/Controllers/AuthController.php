@@ -89,6 +89,7 @@ class AuthController extends Controller
                 'pegawai' => redirect()->intended('/meta'),
                 'advertiser' => redirect()->route('advertiser.dashboard'),
                 'developer' => $this->redirectDeveloper($request),
+                'editor' => redirect()->route('meta.editor.ambilPekerjaan'),
                 default => abort(403),
             };
         }

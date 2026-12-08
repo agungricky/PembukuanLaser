@@ -12,7 +12,7 @@
                 <small class="text-muted">Informasi pesanan dan request editor.</small>
             </div>
             <div class="d-flex align-items-center gap-2 ms-auto">
-                @if ($perproduk->pengerjaan_editor_at == null)
+                @if ($perproduk->pengerjaan_editor_at == null && (int) $perproduk->editor_id === (int) auth()->id())
                     <button type="button" class="btn btn-success btn-sm" id="selesaidikerjakan" title="Selesaikan tugas">
                         <i class="bi bi-check-circle me-1"></i>
                         Selesaikan Tugas
