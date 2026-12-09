@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\pesananController;
 use App\Http\Controllers\Api\ProdukController;
 use App\Http\Controllers\Api\RingkasanController;
 use App\Http\Controllers\Api\WilayahController as ApiWilayahController;
+use App\Http\Controllers\Api\ChatKlarifikasiMediaController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
 
@@ -28,30 +29,40 @@ Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
             // Daftar percakapan
             Route::get('/', [ChatKlarifikasiPackingController::class, 'index'])->name('index');
 
-            // Packing membuat percakapan baru
+            // Membuat percakapan baru
             Route::post('/', [ChatKlarifikasiPackingController::class, 'store'])->name('store');
 
-            // Cari Chat berdasarkan nomor pesanan Meta
-            Route::get('/pesanan/{noPesanan}', [
-                ChatKlarifikasiPackingController::class,
-                'findByOrder'
-            ])->name('find-by-order');
+            // Cari chat berdasarkan nomor pesanan META
+            Route::get('/pesanan/{noPesanan}', [ChatKlarifikasiPackingController::class, 'findByOrder'])->name('find-by-order');
 
             // Detail percakapan dan pesan
             Route::get('/{chatId}', [ChatKlarifikasiPackingController::class, 'show'])
                 ->whereNumber('chatId')->name('show');
 
-            // Packing atau CS mengirim pesan
+            // Mengirim pesan
             Route::post('/{chatId}/pesan', [ChatKlarifikasiPackingController::class, 'send'])
                 ->whereNumber('chatId')->name('send');
 
-            // Menandai pesan yang sudah dibaca oleh CS atau Packing
+            // Menandai pesan sudah dibaca
             Route::post('/{chatId}/dibaca', [ChatKlarifikasiPackingController::class, 'markRead'])
                 ->whereNumber('chatId')->name('mark-read');
 
-            // Packing menyelesaikan klarifikasi
+            // Menyelesaikan klarifikasi
             Route::post('/{chatId}/selesai', [ChatKlarifikasiPackingController::class, 'finish'])
                 ->whereNumber('chatId')->name('finish');
+
+            // Daftar pengguna yang dapat di-mention
+            Route::get('/{chatId}/mentionable-users', [ChatKlarifikasiPackingController::class, 'mentionableUsers'])
+                ->whereNumber('chatId')->name('mentionable-users');
+
+            // Media percakapan
+            Route::get('/media/{pesanId}', [ChatKlarifikasiMediaController::class, 'show'])
+                ->whereNumber('pesanId')->name('media');
+
+            Route::post('/{chatId}/typing', [ChatKlarifikasiPackingController::class, 'typing'])
+                ->whereNumber('chatId')
+                ->middleware('throttle:60,1')
+                ->name('typing');
         });
 
     Route::middleware(['role:cs'])->group(function () {

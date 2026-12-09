@@ -13,6 +13,7 @@
     $resiMenuActive = request()->is('meta/resi*', 'meta/pengajuan-resi*');
     $packingMenuActive = request()->is('meta/packing*');
     $shippingMenuActive = request()->is('meta/shipping*');
+    $isAdvertiser = auth()->user()->role === 'advertiser';
 @endphp
 
 <aside class="sidebar">
@@ -88,6 +89,13 @@
                     <span>Rekap Editor</span>
                 </a>
             @endif
+
+            {{-- SEMUA PESANAN --}}
+            <a href="{{ route('advertiser.pesanan.index') }}"
+                class="{{ request()->routeIs('advertiser.pesanan.*', 'meta.pesanan.rincian') ? 'active' : '' }}">
+                <i class="bi bi-card-checklist ic"></i>
+                <span>Semua Pesanan</span>
+            </a>
         @else
             <a href="{{ url('meta') }}" class="{{ request()->is('meta') ? 'active' : '' }}">
                 <i class="bi bi-grid ic"></i>
@@ -605,50 +613,36 @@
 
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-
         const nav = document.getElementById('nav');
-
         if (!nav) return;
-
         const groups = nav.querySelectorAll('.nav-group');
-
 
         // Fungsi membuka dan menutup submenu
         function setOpen(group, isOpen) {
-
             const toggle = group.querySelector('.nav-toggle');
             const submenu = group.querySelector('.nav-submenu');
-
             if (!toggle || !submenu) return;
-
             group.classList.toggle('open', isOpen);
-
             toggle.setAttribute(
                 'aria-expanded',
                 String(isOpen)
             );
-
             submenu.inert = !isOpen;
         }
 
 
         // Inisialisasi submenu
         groups.forEach(function(group, index) {
-
             const toggle = group.querySelector('.nav-toggle');
             const submenu = group.querySelector('.nav-submenu');
-
             if (!toggle || !submenu) return;
-
 
             // Memberikan ID pada submenu
             submenu.id = `nav-submenu-${index}`;
-
             toggle.setAttribute(
                 'aria-controls',
                 submenu.id
             );
-
 
             // Memeriksa submenu yang sedang aktif
             const initiallyOpen = group.classList.contains('open');
@@ -656,39 +650,24 @@
                 submenu.querySelector('a.active')
             );
             const shouldOpen = initiallyOpen || hasActive;
-
             group.classList.toggle(
                 'has-active',
                 shouldOpen
             );
 
-
             // Buka otomatis jika submenu aktif
             setOpen(group, shouldOpen);
-
-
-            // Event klik menu utama
             toggle.addEventListener('click', function() {
-
                 const isOpen = group.classList.contains('open');
-
-
-                // Tutup submenu lainnya
                 groups.forEach(function(otherGroup) {
-
                     if (otherGroup !== group) {
                         setOpen(otherGroup, false);
                     }
-
                 });
-
 
                 // Buka atau tutup submenu yang diklik
                 setOpen(group, !isOpen);
-
             });
-
         });
-
     });
 </script>

@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\PesananPerProduk;
+use App\Models\ChatKlarifikasiPacking;
+use App\Models\ChatKlarifikasiMention;
 use App\Models\kategori;
 use App\Models\LaporanEditor;
 use App\Models\Pesanan;
 use App\Models\User;
 use App\Services\EditorMeta\EditorMetaService;
 use App\Services\EditorMeta\LeaderEditorService;
+use App\Services\Meta\ChatAccessService;
+use App\Services\Meta\ChatReadService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -123,7 +127,7 @@ class EditorMetaController extends Controller
         ]);
     }
 
-    public function dataSedangDiedit()
+    public function dataSedangDiedit(Request $request, ChatAccessService $accessService, ChatReadService $readService)
     {
         $perproduk = PesananPerProduk::query()
             ->with(['pesanan.user', 'produk.kategori'])
@@ -135,7 +139,44 @@ class EditorMetaController extends Controller
             })
             ->get();
 
+        // Ambil seluruh chat yang berhak diakses dalam satu query, tanpa N+1.
+        $user = $request->user();
+        $chats = collect();
+        $mentionCounts = collect();
+        if ($perproduk->isNotEmpty() && $accessService->canUseChat($user)) {
+            $query = ChatKlarifikasiPacking::query()
+                ->whereIn('no_pesanan', $perproduk->pluck('no_pesanan')->unique()->values())
+                ->withCount(['pesan as jumlah_belum_dibaca' => fn ($q) => $readService->scopeUnreadMessages($q, $user)]);
+            $chats = $accessService->scopeChats($query, $user)->get()->keyBy('no_pesanan');
+            if ($chats->isNotEmpty()) {
+                $mentionCounts = ChatKlarifikasiMention::query()
+                    ->join('pesan_chat_klarifikasi_packings as mp', 'mp.id', '=', 'chat_klarifikasi_mentions.pesan_id')
+                    ->where('chat_klarifikasi_mentions.user_id', $user->id)
+                    ->whereNull('chat_klarifikasi_mentions.read_at')
+                    ->whereIn('mp.chat_id', $chats->pluck('id'))
+                    ->groupBy('mp.chat_id')
+                    ->selectRaw('mp.chat_id, COUNT(*) as total')
+                    ->pluck('total', 'mp.chat_id');
+            }
+        }
+        // Chat yang terikat produk hanya ditampilkan pada baris produk tersebut.
+        $chatForRow = function ($row) use ($chats) {
+            $chat = $chats->get($row->no_pesanan);
+            if (!$chat) return null;
+            if ($chat->id_per_produk !== null && (int) $chat->id_per_produk !== (int) $row->id_per_produk) return null;
+            return $chat;
+        };
+
         return DataTables::of($perproduk)
+            ->addColumn('chat_id', fn ($row) => $chatForRow($row)?->id)
+            ->addColumn('jumlah_belum_dibaca', fn ($row) => (int) ($chatForRow($row)?->jumlah_belum_dibaca ?? 0))
+            ->addColumn('jumlah_mention_belum_dibaca', function ($row) use ($chatForRow, $mentionCounts) {
+                $chat = $chatForRow($row);
+                return $chat ? (int) $mentionCounts->get($chat->id, 0) : 0;
+            })
+            ->addColumn('chat_url', function ($row) use ($chatForRow) {
+                return $chatForRow($row) ? route('meta.editor.rincian', ['idPerproduk' => $row->id_per_produk, 'chat' => 1]) : null;
+            })
             ->addColumn('tanggal', function ($row) {
                 return $row->pesanan?->tanggal?->format('Y-m-d');
             })

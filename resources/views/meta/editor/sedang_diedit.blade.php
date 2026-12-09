@@ -109,6 +109,8 @@
         <script>
             $(document).ready(function() {
                 let searchTimer;
+                let chatRefreshTimer;
+                let tableRequestActive = false;
                 const $table = $('#tableDataView');
                 const $tableWrap = $('.meta-table-wrap');
                 const $tableLoading = $('#tableLoading');
@@ -207,10 +209,15 @@
                         url: "{{ route('meta.editor.sedangDiedit.json') }}",
                         type: 'GET',
                         beforeSend: function() {
+                            tableRequestActive = true;
                             setTableLoading(true);
                             $tableError.addClass('d-none').text('');
                         },
+                        complete: function() {
+                            tableRequestActive = false;
+                        },
                         error: function(xhr) {
+                            tableRequestActive = false;
                             setTableLoading(false);
                             $tableError.removeClass('d-none').text(
                                 xhr.responseJSON?.message || 'Gagal memuat daftar perproduk.'
@@ -227,7 +234,35 @@
                         {
                             data: 'no_pesanan',
                             name: 'no_pesanan',
-                            className: 'px-2 py-2 fw-bold text-nowrap'
+                            className: 'px-2 py-2 text-nowrap',
+                            render: function(data, type, row) {
+                                if (type !== 'display') return data;
+                                const order = `<div class="fw-bold">${escapeHtml(data)}</div>`;
+                                if (!row.chat_id) return order;
+
+                                const unread = Math.max(0, Number(row.jumlah_belum_dibaca) || 0);
+                                const mentions = Math.max(0, Number(row.jumlah_mention_belum_dibaca) || 0);
+                                const id = Number(row.id_per_produk);
+                                if (!Number.isSafeInteger(id) || id < 1) return order;
+
+                                const color = unread > 0 ? 'text-primary' : 'text-muted';
+                                const label = unread > 0 ? `${unread} pesan baru` : 'Chat';
+                                const tag = mentions > 0
+                                    ? '<span class="text-danger fw-semibold ms-1">@Anda</span>'
+                                    : '';
+
+                                return `
+                                    ${order}
+                                    <a href="#" class="btn-rincian ${color} text-decoration-none d-inline-flex align-items-center gap-1 fw-normal"
+                                        data-perproduk="${id}" data-chat="1"
+                                        style="font-size:11px; line-height:1.4;"
+                                        title="Buka chat klarifikasi">
+                                        <i class="bi bi-chat-dots"></i>
+                                        <span>${label}</span>
+                                        ${tag}
+                                    </a>
+                                `;
+                            }
                         },
                         {
                             data: 'nama_produk',
@@ -352,11 +387,35 @@
                         .draw();
                 });
 
+                // Reverb: refresh data tanpa mengubah halaman, filter, dan pencarian.
+                function scheduleChatRefresh() {
+                    clearTimeout(chatRefreshTimer);
+                    chatRefreshTimer = setTimeout(function() {
+                        if (tableRequestActive) return scheduleChatRefresh();
+                        table.ajax.reload(null, false);
+                    }, 350);
+                }
+
+                function subscribeChatInbox() {
+                    if (!window.Echo) return;
+                    const userId = @json((int) auth()->id());
+                    window.Echo.private(`chat-inbox-user.${userId}`)
+                        .listen('.chat.inbox.berubah', scheduleChatRefresh)
+                        .listen('.chat.mention.baru', scheduleChatRefresh)
+                        .subscribed(scheduleChatRefresh)
+                        .error(error => console.warn('Subscribe inbox chat gagal:', error));
+                }
+
+                if (window.Echo) subscribeChatInbox();
+                else $(window).one('load', subscribeChatInbox);
+
                 $(document).on('click', '.btn-rincian', function() {
                     const idPerproduk = $(this).attr('data-perproduk');
                     const url = "{{ route('meta.editor.rincian', ':idPerproduk') }}"
                         .replace(':idPerproduk', encodeURIComponent(idPerproduk));
-                    window.location.href = url;
+                    const target = new URL(url, window.location.origin);
+                    if ($(this).attr('data-chat') === '1') target.searchParams.set('chat', '1');
+                    window.location.href = target.href;
                 });
             });
         </script>

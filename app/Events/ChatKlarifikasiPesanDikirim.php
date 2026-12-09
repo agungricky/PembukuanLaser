@@ -15,10 +15,17 @@ class ChatKlarifikasiPesanDikirim implements ShouldBroadcastNow
 
     public array $data;
 
-    public function __construct(
-        PesanChatKlarifikasiPacking $pesan
-    ) {
+    public function __construct(PesanChatKlarifikasiPacking $pesan)
+    {
         $pesan->loadMissing('pengirim');
+
+        // AMBIL PESAN ASLI YANG DIBALAS
+        $reply = $pesan->reply_to_id
+            ? $pesan->replyTo()
+                ->where('chat_id', $pesan->chat_id)
+                ->with('pengirim:id,name')
+                ->first()
+            : null;
 
         $this->data = [
             'id' => (int) $pesan->id,
@@ -27,8 +34,30 @@ class ChatKlarifikasiPesanDikirim implements ShouldBroadcastNow
             'pengirim_nama' => $pesan->pengirim?->name,
             'pesan' => $pesan->pesan,
             'media_url' => $pesan->media_url,
+            'media_api_url' => $pesan->media_api_url,
+            'media_web_url' => $pesan->media_web_url,
             'media_name' => $pesan->media_name,
             'media_mime' => $pesan->media_mime,
+
+            // INFORMASI REPLY PESAN
+            'reply_to_id' => $reply ? (int) $reply->id : null,
+            'reply_to' => $reply ? [
+                'id' => (int) $reply->id,
+                'chat_id' => (int) $reply->chat_id,
+                'pengirim_user_id' => (int) $reply->pengirim_user_id,
+                'pesan' => $reply->pesan,
+                'media_name' => $reply->media_name,
+                'media_mime' => $reply->media_mime,
+                'pengirim' => [
+                    'id' => (int) $reply->pengirim_user_id,
+                    'name' => $reply->pengirim?->name,
+                ],
+            ] : null,
+
+            'mentions' => $pesan->mentions()
+                ->with('user:id,name,role')
+                ->get(['id', 'pesan_id', 'user_id'])
+                ->toArray(),
             'dibaca_at' => $pesan->dibaca_at?->toDateTimeString(),
             'created_at' => $pesan->created_at?->toDateTimeString(),
         ];
@@ -39,13 +68,11 @@ class ChatKlarifikasiPesanDikirim implements ShouldBroadcastNow
      */
     public function broadcastOn(): PrivateChannel
     {
-        return new PrivateChannel(
-            'packing-chat.' . $this->data['chat_id']
-        );
+        return new PrivateChannel('packing-chat.' . $this->data['chat_id']);
     }
 
     /**
-     * Nama event yang diterima Flutter.
+     * Nama event yang diterima Flutter dan Website.
      */
     public function broadcastAs(): string
     {

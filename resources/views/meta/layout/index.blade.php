@@ -4,9 +4,10 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     {{-- TITLE HALAMAN --}}
     <title>
-        LCK META — {{ request()->routeIs('advertiser.*')
+        LCK META — {{ auth()->user()->role === 'advertiser'
             ? 'Advertiser'
             : 'Admin Logistik' }}
     </title>
@@ -20,6 +21,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="{{ asset('css/meta.css') }}">
     <link rel="stylesheet" href="{{ asset('css/Meta/datatabel.css') }}">
+    @vite(['resources/js/app.js'])
     @stack('styles')
 </head>
 
