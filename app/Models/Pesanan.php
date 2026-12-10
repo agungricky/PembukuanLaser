@@ -146,7 +146,7 @@ class Pesanan extends Model
 
     public function bukti_pembayaran()
     {
-        return $this->hasMany(bukti_pembayaran::class, 'no_pesanan', 'no_pesanan');
+        return $this->hasOne(bukti_pembayaran::class, 'no_pesanan', 'no_pesanan');
     }
 
     public function fotoMeta(): HasOne

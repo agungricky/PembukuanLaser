@@ -10,6 +10,7 @@ use App\Services\Pesanan\PesananService as PesananAppService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
 
 class MetaController extends Controller
@@ -38,17 +39,14 @@ class MetaController extends Controller
 
     public function rincianPesanan(string $no_pesanan)
     {
-        $user = auth()->user();
-
-        // VALIDASI HAK AKSES
+        $user = Auth::user();
         abort_unless(
             $user && $user->aktif
-            && $user->platform === 'meta'
-            && in_array($user->role, ['pegawai', 'advertiser'], true),
+                && $user->platform === 'meta'
+                && in_array($user->role, ['pegawai', 'advertiser'], true),
             403
         );
 
-        // VALIDASI PESANAN META
         Pesanan::query()
             ->where('no_pesanan', $no_pesanan)
             ->where('platform', 'meta')
@@ -93,31 +91,54 @@ class MetaController extends Controller
         return $this->pesananWebService->getPesanan($proses);
     }
 
-    public function urgent(){
+    public function urgent()
+    {
         return $this->pesananWebService->urgent();
     }
 
-    public function pengajuanResi()
+    public function kelolaResi($proses)
     {
-        $dataCS = Pesanan::where('platform', 'meta')
-            ->whereNull('no_resi')
-            ->whereNull('pengajuan_resi_meta')
-            ->get();
-
-        $userCS = User::where('role', 'cs')->get();
-
-        return view('meta.pesanan.pengajuan_resi', compact('dataCS', 'userCS'));
+        $userCS = User::where('role', 'cs')->where('platform', 'meta')->get();
+        return match ($proses) {
+            'pengajuan' => view('meta.pesanan.pengajuan_resi', compact('proses', 'userCS')),
+            'sedang' => view('meta.pesanan.sedang_pengajuan_resi', compact('proses', 'userCS')),
+            'cetak' => view('meta.pesanan.cetak_resi', compact('proses', 'userCS')),
+            // 'proses' => view('meta.pesanan.proses', compact('proses', 'dataCS')),
+            // 'selesai' => view('meta.pesanan.kirim', compact('proses', 'dataCS')),
+            // 'riwayat' => view('meta.pesanan.diterima', compact('proses', 'dataCS')),
+            default => abort(404),
+        };
     }
 
-    public function pengajuanResi_json(Request $request)
+    public function kelolaResiJson($proses, Request $request)
     {
         $query = Pesanan::query()
-            ->with('user')
+            ->with('user', 'pesanan_per_produk.editor', 'pesanan_per_produk.produk.kategori', 'bukti_pembayaran')
             ->where('platform', 'meta')
             ->where('status', 'proses')
-            ->where(function ($q) {
+            ->when($proses === 'pengajuan', function ($q) {
                 $q->whereNull('no_resi')
-                    ->orWhere('no_resi', '');
+                    ->where('pengajuan_resi_meta', false)
+                    ->whereHas('pesanan_per_produk', function ($q) {
+                        $q->whereNotNull('editor_id');
+                    });
+            })
+            ->when($proses === 'sedang', function ($q) {
+                $q->whereNull('no_resi')
+                    ->where('pengajuan_resi_meta', true);
+            })
+            ->when($proses === 'cetak', function ($q) {
+                $q->whereNotNull('no_resi')
+                    ->where('no_resi', '!=', '')
+                    ->where('pengajuan_resi_meta', true)
+                    ->whereNull('resi_printed_at');
+            })
+            ->when($proses === 'proses', function ($q) {
+                $q->where('status', 'proses');
+            })
+            ->when($proses === 'riwayat', function ($q) {
+                $q->whereNotNull('no_resi')
+                    ->where('no_resi', '!=', '');
             })
 
             // FILTER CS
@@ -132,100 +153,6 @@ class MetaController extends Controller
                 $q->whereDate('tanggal', $request->tanggal);
             });
 
-        return DataTables::eloquent($query)
-
-            // CHECKBOX
-            ->addColumn('checkbox', function ($row) {
-                return '
-                <input type="checkbox"
-                    class="form-check-input check-item"
-                    value="' . e($row->id) . '">
-            ';
-            })
-
-            // TANGGAL
-            ->editColumn('tanggal', function ($row) {
-                return $row->tanggal
-                    ? Carbon::parse($row->tanggal)->format('d/m/Y')
-                    : '-';
-            })
-
-            // NOMOR PESANAN
-            ->editColumn('no_pesanan', function ($row) {
-                return '
-                <span class="fw-semibold">
-                    ' . e($row->no_pesanan) . '
-                </span>
-            ';
-            })
-
-            // NAMA PEMBELI
-            ->editColumn('nama_pembeli', function ($row) {
-                return Str::title($row->nama_pembeli ?? '-');
-            })
-
-            // NAMA CS
-            ->addColumn('nama_cs', function ($row) {
-                return Str::title($row->user?->name ?? '-');
-            })
-
-            // PEMBAYARAN
-            ->addColumn('pembayaran', function ($row) {
-
-                $jenis = strtoupper($row->jenis_transaksi ?? '-');
-
-                $warna = match ($jenis) {
-                    'COD' => 'text-warning-emphasis bg-warning-subtle',
-                    'NON COD', 'NON-COD' => 'text-success-emphasis bg-success-subtle',
-                    'DP' => 'text-primary-emphasis bg-primary-subtle',
-                    default => 'text-secondary bg-secondary-subtle'
-                };
-
-                return '
-                <span class="badge fw-medium ' . $warna . '">
-                    ' . e($jenis) . '
-                </span>
-            ';
-            })
-
-            // PENGIRIMAN
-            ->addColumn('pengiriman', function ($row) {
-                return '
-                <div class="d-flex flex-column">
-                    <span class="fw-medium">
-                        ' . e($row->ekspedisi ?? '-') . '
-                    </span>
-                    <small class="text-muted">
-                        Belum ada resi
-                    </small>
-                </div>
-            ';
-            })
-
-            // AKSI
-            ->addColumn('aksi', function ($row) {
-                return '
-                <button type="button"
-                    class="btn btn-sm text-primary border border-primary
-                        fw-medium btn-rincian pesanan-proses-rincian"
-                    data-id="' . e($row->id) . '"
-                    data-pesanan="' . e($row->no_pesanan) . '">
-
-                    <i class="bi bi-file-earmark-text"></i>
-                    Rincian
-
-                </button>
-            ';
-            })
-
-            ->rawColumns([
-                'checkbox',
-                'no_pesanan',
-                'pembayaran',
-                'pengiriman',
-                'aksi'
-            ])
-
-            ->make(true);
+        return DataTables::eloquent($query)->make(true);
     }
 }

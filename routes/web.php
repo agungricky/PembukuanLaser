@@ -352,7 +352,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         ->group(function () {
             Route::get('/pesanan/rincian/{no_pesanan}', 'rincianPesanan')
                 ->name('pesanan.rincian');
-        });
+    });
 
     // ===================== ADMIN META ===================== //
     Route::middleware(['auth', 'role:pegawai'])->prefix('meta')
@@ -364,8 +364,8 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::get('/pesanan/{proses}/json', 'pesanan')->name('pesanan.json');
             Route::get('/urgent/json', 'urgent')->name('urgent.json');
 
-            Route::get('/pengajuan-resi', 'pengajuanResi')->name('pengajuan-resi');
-            Route::get('/pengajuan-resi/json', 'pengajuanResi_json')->name('pengajuan-resi.json');
+            Route::get('/resi/{proses}', 'kelolaResi')->name('kelolaResi');
+            Route::get('/resi/{proses}/json', 'kelolaResiJson')->name('kelolaResi.json');
     });
 
     // ===================== EDITOR META ===================== //

@@ -91,11 +91,11 @@
             @endif
 
             {{-- SEMUA PESANAN --}}
-            <a href="{{ route('advertiser.pesanan.index') }}"
+            {{-- <a href="{{ route('advertiser.pesanan.index') }}"
                 class="{{ request()->routeIs('advertiser.pesanan.*', 'meta.pesanan.rincian') ? 'active' : '' }}">
                 <i class="bi bi-card-checklist ic"></i>
                 <span>Semua Pesanan</span>
-            </a>
+            </a> --}}
         @else
             <a href="{{ url('meta') }}" class="{{ request()->is('meta') ? 'active' : '' }}">
                 <i class="bi bi-grid ic"></i>
@@ -149,16 +149,16 @@
                 </button>
                 <div class="nav-submenu">
                     <div class="nav-submenu-inner">
-                        <a href="{{ route('meta.pengajuan-resi') }}"
-                            class="{{ request()->routeIs('meta.pengajuan-resi') ? 'active' : '' }}">
+                        <a href="{{ route('meta.kelolaResi', ['proses'=>'pengajuan']) }}"
+                            class="{{ request()->routeIs('meta.kelolaResi') && request()->route('proses') === 'pengajuan' ? 'active' : '' }}">
                             Perlu Resi
                         </a>
-                        <a href="{{ url('meta/resi/riwayat') }}"
-                            class="{{ request()->is('meta/resi/riwayat') ? 'active' : '' }}">
+                        <a href="{{ route('meta.kelolaResi', ['proses'=>'sedang']) }}"
+                            class="{{ request()->routeIs('meta.kelolaResi') && request()->route('proses') === 'sedang' ? 'active' : '' }}">
                             Sedang Pengajuan
                         </a>
-                        <a href="{{ url('meta/resi/riwayat') }}"
-                            class="{{ request()->is('meta/resi/riwayat') ? 'active' : '' }}">
+                        <a href="{{ route('meta.kelolaResi', ['proses'=>'cetak']) }}"
+                            class="{{ request()->routeIs('meta.kelolaResi') && request()->route('proses') === 'cetak' ? 'active' : '' }}">
                             Cetak Resi
                         </a>
                     </div>
