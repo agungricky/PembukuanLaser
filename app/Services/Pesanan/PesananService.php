@@ -457,7 +457,8 @@ class PesananService
                 'kabupaten_kota' => $request->CITY_NAME,
                 'kecamatan' => $request->DISTRICT_NAME,
                 'desa' => $request->SUBDISTRICT_NAME,
-                'alamat_lengkap' => $request->ZIP_CODE,
+                'kodepos' => $request->ZIP_CODE,
+                'alamat_lengkap' => $request->alamat_lengkap,
                 'phone' => $request->phone,
             ]);
 

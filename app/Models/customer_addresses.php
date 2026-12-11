@@ -13,6 +13,7 @@ class customer_addresses extends Model
         'kabupaten_kota',
         'kecamatan',
         'desa',
+        'kodepos',
         'alamat_lengkap',
         'phone'
     ];

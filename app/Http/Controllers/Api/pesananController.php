@@ -850,6 +850,7 @@ class pesananController extends Controller
             'DISTRICT_NAME' => 'required|string|max:255',
             'SUBDISTRICT_NAME' => 'required|string|max:255',
             'ZIP_CODE' => 'required|string|digits:5',
+            'alamat_lengkap' => 'required|string|max:1000',
             'phone' => ['required', 'regex:/^628[0-9]{7,12}$/'],
 
             // 03. PEMBAYARAN
