@@ -442,6 +442,7 @@ class pesananController extends Controller
      * DISTRICT_NAME       : string (Wajib)
      * SUBDISTRICT_NAME    : string (Wajib)
      * ZIP_CODE            : string (Wajib)
+     * alamat_lengkap      : string (Wajib)
      * phone               : string (Wajib)
      * ```
      *
@@ -453,6 +454,8 @@ class pesananController extends Controller
      * - `DISTRICT_NAME` : Nama kecamatan.
      * - `SUBDISTRICT_NAME` : Nama desa atau kelurahan.
      * - `ZIP_CODE` : Kode pos wilayah.
+     * - `alamat_lengkap` : Detail alamat pembeli seperti nama jalan,
+     *   nomor rumah, RT/RW, dan patokan, maksimal 1000 karakter.
      * - `phone` : Nomor telepon pembeli dengan format 628xxxxxxxxxx.
      *
      * Data wilayah didapatkan melalui endpoint:
