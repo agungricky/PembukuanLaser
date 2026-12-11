@@ -9,6 +9,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IklanController;
 use App\Http\Controllers\kategoriController;
 use App\Http\Controllers\MetaController;
+use App\Http\Controllers\MetaMengantarController;
 use App\Http\Controllers\PackingPesananController;
 use App\Http\Controllers\PembeliController;
 use App\Http\Controllers\PenjualanController;
@@ -94,7 +95,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::post('/{chatId}/pesan', 'send')->whereNumber('chatId')->name('send');
             Route::post('/{chatId}/dibaca', 'markRead')->whereNumber('chatId')->name('mark-read');
             Route::get('/{chatId}/mentionable-users', 'mentionableUsers')->whereNumber('chatId')->name('mentionable-users');
-        });
+    });
 
     // ===================== PACKING ===================== //
     Route::middleware(['role:packing'])->group(function () {
@@ -364,8 +365,15 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::get('/pesanan/{proses}/json', 'pesanan')->name('pesanan.json');
             Route::get('/urgent/json', 'urgent')->name('urgent.json');
 
+            // Halaman Resi
             Route::get('/resi/{proses}', 'kelolaResi')->name('kelolaResi');
             Route::get('/resi/{proses}/json', 'kelolaResiJson')->name('kelolaResi.json');
+
+            // Create Order Mengantar
+            Route::get('/mengantar/pesanan/create', [MetaMengantarController::class, 'create'])
+                ->name('mengantar.create');
+            Route::post('/mengantar/pesanan', [MetaMengantarController::class, 'store'])
+                ->name('mengantar.store');
     });
 
     // ===================== EDITOR META ===================== //
@@ -565,7 +573,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('/data', 'data')->name('data');
                 });
-        });
+    });
 
     // ===================== CHAT KLARIFIKASI META ===================== //
     Route::prefix('meta/chat-klarifikasi-packing')
@@ -611,6 +619,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             });
         });
 });
+
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');

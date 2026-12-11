@@ -59,5 +59,10 @@ return [
     'mengantar' => [
         'base_url' => env('MENGANTAR_BASE_URL'),
         'api_key' => env('MENGANTAR_API_KEY'),
+        'address_id' => env('MENGANTAR_ADDRESS_ID'),
+        'origin_id' => env('MENGANTAR_ORIGIN_ID'),
+        'pickup_days' => (int) env('MENGANTAR_PICKUP_DAYS', 2),
+        'pickup_time' => env('MENGANTAR_PICKUP_TIME', '15:00'),
+        'pickup_volume' => env('MENGANTAR_PICKUP_VOLUME', 'volumeMotor'),
     ],
 ];

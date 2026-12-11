@@ -10,7 +10,7 @@
     };
 
     $pesananMenuActive = request()->routeIs('meta.pesanan*') || request()->is('meta/orders*');
-    $resiMenuActive = request()->is('meta/resi*', 'meta/pengajuan-resi*');
+    $resiMenuActive = request()->is('meta/resi*', 'meta/pengajuan-resi*') || request()->routeIs('meta.mengantar.*');
     $packingMenuActive = request()->is('meta/packing*');
     $shippingMenuActive = request()->is('meta/shipping*');
     $isAdvertiser = auth()->user()->role === 'advertiser';
@@ -153,8 +153,8 @@
                             class="{{ request()->routeIs('meta.kelolaResi') && request()->route('proses') === 'pengajuan' ? 'active' : '' }}">
                             Perlu Resi
                         </a>
-                        <a href="{{ route('meta.kelolaResi', ['proses'=>'sedang']) }}"
-                            class="{{ request()->routeIs('meta.kelolaResi') && request()->route('proses') === 'sedang' ? 'active' : '' }}">
+                        <a href="{{ route('meta.kelolaResi', ['proses'=>'proses']) }}"
+                            class="{{ request()->routeIs('meta.kelolaResi') && request()->route('proses') === 'proses' ? 'active' : '' }}">
                             Sedang Pengajuan
                         </a>
                         <a href="{{ route('meta.kelolaResi', ['proses'=>'cetak']) }}"

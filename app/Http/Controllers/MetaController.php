@@ -101,10 +101,8 @@ class MetaController extends Controller
         $userCS = User::where('role', 'cs')->where('platform', 'meta')->get();
         return match ($proses) {
             'pengajuan' => view('meta.pesanan.pengajuan_resi', compact('proses', 'userCS')),
-            'sedang' => view('meta.pesanan.sedang_pengajuan_resi', compact('proses', 'userCS')),
+            'proses' => view('meta.pesanan.sedang_pengajuan_resi', compact('proses', 'userCS')),
             'cetak' => view('meta.pesanan.cetak_resi', compact('proses', 'userCS')),
-            // 'proses' => view('meta.pesanan.proses', compact('proses', 'dataCS')),
-            // 'selesai' => view('meta.pesanan.kirim', compact('proses', 'dataCS')),
             // 'riwayat' => view('meta.pesanan.diterima', compact('proses', 'dataCS')),
             default => abort(404),
         };
@@ -123,7 +121,7 @@ class MetaController extends Controller
                         $q->whereNotNull('editor_id');
                     });
             })
-            ->when($proses === 'sedang', function ($q) {
+            ->when($proses === 'proses', function ($q) {
                 $q->whereNull('no_resi')
                     ->where('pengajuan_resi_meta', true);
             })

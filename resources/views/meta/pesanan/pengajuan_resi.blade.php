@@ -169,7 +169,7 @@
                     </div>
                     <div class="text-muted mt-3">
                         Pastikan informasi pesanan sudah benar
-                        sebelum mengajukan resi.
+                        sebelum mengajukan resi ke mengantar.
                     </div>
                 </div>
                 <div class="modal-footer py-2">
@@ -284,25 +284,88 @@
 
     @push('scripts')
         <script>
-            let table;
-            let searchTimer;
-            const selectedIds = new Set();
-
             $(document).ready(function() {
-                initDataTable();
-                initEvents();
-            });
+                let searchTimer;
+                const selectedIds = new Set();
 
-            function initEvents() {
-                $('#filterCari').on('input', filterCari);
-                $('#filterCS, #filterTanggal').on('change', filterData);
-                $('#filterLimit').on('change', filterLimit);
-                $('#btnReset').on('click', resetFilter);
+                // FILTER PENCARIAN
+                $('#filterCari').on('input', function() {
+                    const keyword = $(this).val();
+
+                    clearTimeout(searchTimer);
+                    searchTimer = setTimeout(function() {
+                        selectedIds.clear();
+                        table.search(keyword).draw();
+                    }, 350);
+                });
+
+                // FILTER CS DAN TANGGAL
+                $('#filterCS, #filterTanggal').on('change', function() {
+                    clearTimeout(searchTimer);
+                    selectedIds.clear();
+                    table.search($('#filterCari').val()).draw();
+                });
+
+                // LIMIT DATA
+                $('#filterLimit').on('change', function() {
+                    table.page.len(Number($(this).val())).draw();
+                });
+
+                // RESET FILTER
+                $('#btnReset').on('click', function() {
+                    clearTimeout(searchTimer);
+                    $('#filterCari, #filterCS, #filterTanggal').val('');
+                    $('#filterLimit').val('20');
+                    selectedIds.clear();
+                    table.search('').page.len(20).order([
+                        [1, 'desc']
+                    ]).draw();
+                });
+
+                // PILIH PESANAN BERDASARKAN STATUS PADA HALAMAN AKTIF
                 $('#tableDataView').on('click', '.dropdown-menu [data-proses]', function(event) {
                     event.preventDefault();
-                    selectRowsByStatus($(this).data('proses'));
+
+                    const statusFilter = $(this).data('proses');
+                    selectedIds.clear();
+                    $('#tableDataView .check-item').each(function() {
+                        const id = String($(this).val());
+                        const status = $(this).attr('data-status');
+                        const isEligible = statusFilter === 'semua' ? status !== 'belum' : status ===
+                            statusFilter;
+                        const checked = isEligible && !$(this).prop('disabled');
+
+                        $(this).prop('checked', checked);
+                        $(this).closest('tr').toggleClass('table-primary', checked);
+
+                        if (checked) {
+                            selectedIds.add(id);
+                        }
+                    });
+
+                    $('#selectedCount').text(selectedIds.size ? `(${selectedIds.size})` : '');
+                    $('#btnAjukanResi').prop('disabled', !selectedIds.size);
                 });
-                $('#tableDataView').on('change', '.check-item', checkItem);
+
+                // CHECKBOX INDIVIDUAL
+                $('#tableDataView').on('change', '.check-item', function() {
+                    const id = String($(this).val());
+
+                    if ($(this).prop('disabled')) {
+                        $(this).prop('checked', false);
+                        selectedIds.delete(id);
+                    } else if ($(this).prop('checked')) {
+                        selectedIds.add(id);
+                    } else {
+                        selectedIds.delete(id);
+                    }
+
+                    $(this).closest('tr').toggleClass('table-primary', $(this).prop('checked'));
+                    $('#selectedCount').text(selectedIds.size ? `(${selectedIds.size})` : '');
+                    $('#btnAjukanResi').prop('disabled', !selectedIds.size);
+                });
+
+                // KLIK CHECKLIST PADA BODY
                 $('#tableDataView').on('click', 'tbody tr', function(event) {
                     if ($(event.target).closest('button, a, input, select, textarea, label').length) {
                         return;
@@ -315,19 +378,104 @@
                         .prop('checked', !$checkbox.prop('checked'))
                         .trigger('change');
                 });
-                $('#btnAjukanResi').on('click', modalPengajuan);
-                $('#konfirmasiPengajuan').on('click', konfirmasiPengajuan);
-                $('#btnCopyDetailNoPesanan').on('click', copyDetailNoPesanan);
 
+                // BUKA HALAMAN CREATE PESANAN MENGANTAR
+                $('#btnAjukanResi').on('click', function() {
+                    if (!selectedIds.size) return;
+
+                    const url = new URL(@json(route('meta.mengantar.create')), window.location.origin);
+                    selectedIds.forEach(function(id) {
+                        url.searchParams.append('orders[]', id);
+                    });
+
+                    window.location.href = url.toString();
+                });
+
+                // COPY NOMOR PESANAN
+                $('#btnCopyDetailNoPesanan').on('click', async function() {
+                    const value = $('#detailNoPesanan').text().trim();
+                    if (!value || value === '-') return;
+
+                    try {
+                        if (navigator.clipboard?.writeText) {
+                            await navigator.clipboard.writeText(value);
+                        } else {
+                            const $temporaryInput = $('<textarea>')
+                                .val(value)
+                                .css({
+                                    position: 'fixed',
+                                    opacity: 0
+                                })
+                                .appendTo('body');
+
+                            $temporaryInput[0].select();
+                            document.execCommand('copy');
+                            $temporaryInput.remove();
+                        }
+
+                        const $button = $(this);
+                        const originalIcon = $button.html();
+
+                        $button.html('<i class="bi bi-check2 text-dark"></i>')
+                            .attr('title', 'Nomor pesanan tersalin');
+
+                        setTimeout(function() {
+                            $button.html(originalIcon).attr('title', 'Salin nomor pesanan');
+                        }, 1500);
+                    } catch (error) {
+                        console.warn('Nomor pesanan gagal disalin:', error);
+                    }
+                });
+
+                // DETAIL PESANAN
                 $(document).on('click', '.btn-detail', function() {
                     const rowData = table.row($(this).closest('tr')).data();
-                    if (rowData) showDetailPerProduk(rowData);
-                });
-            }
 
-            // Datatable
-            function initDataTable() {
-                table = $('#tableDataView').DataTable({
+                    if (!rowData) return;
+
+                    const produkList = Array.isArray(rowData.pesanan_per_produk) ? rowData.pesanan_per_produk :
+                        [];
+                    $('#detailNoPesanan').text(rowData.no_pesanan ?? '-');
+                    $('#detailNamaPembeli').text(rowData.nama_pembeli ?? '-');
+                    $('#detailJumlahProduk').text(produkList.length);
+
+                    let detailHtml =
+                        '<tr><td colspan="6" class="text-center text-muted">Belum ada data produk.</td></tr>';
+
+                    if (produkList.length) {
+                        detailHtml = produkList.map(function(produk, index) {
+                            let status = 'Belum dikerjakan';
+                            let statusClass = 'bg-secondary-subtle text-secondary-emphasis';
+
+                            if (produk.editor_id !== null && produk.editor_id !== undefined && !produk
+                                .pengerjaan_editor_at) {
+                                status = 'Sedang dikerjakan';
+                                statusClass = 'bg-warning-subtle text-warning-emphasis';
+                            } else if (produk.editor_id !== null && produk.editor_id !== undefined &&
+                                produk.pengerjaan_editor_at) {
+                                status = 'Selesai';
+                                statusClass = 'bg-success-subtle text-success';
+                            }
+
+                            return `
+                                <tr>
+                                    <td class="text-center">${index + 1}</td>
+                                    <td class="fw-semibold">${$('<div>').text(produk.nama_produk ?? '-').html()}</td>
+                                    <td>${$('<div>').text(produk.variasi ?? '-').html()}</td>
+                                    <td>${$('<div>').text(produk.produk?.kategori?.nama_kategori ?? '-').html()}</td>
+                                    <td>${$('<div>').text(produk.editor?.name ?? '-').html()}</td>
+                                    <td><span class="badge ${statusClass}">${status}</span></td>
+                                </tr>
+                            `;
+                        }).join('');
+                    }
+
+                    $('#detailProdukBody').html(detailHtml);
+                    bootstrap.Modal.getOrCreateInstance($('#modalDetailPesanan')[0]).show();
+                });
+
+                // DATATABLE
+                const table = $('#tableDataView').DataTable({
                     processing: false,
                     serverSide: true,
                     searching: true,
@@ -343,18 +491,19 @@
                         url: "{{ route('meta.kelolaResi.json', ['proses' => 'pengajuan']) }}",
                         type: 'GET',
                         data: function(d) {
-                            setTableLoading(true);
+                            $('#tableLoading').removeClass('is-hidden').attr('aria-hidden', 'false');
+                            $('.meta-table-wrap').attr('aria-busy', 'true');
                             d.cs = $('#filterCS').val();
                             d.tanggal = $('#filterTanggal').val();
                             $('#tableError').addClass('d-none').text('');
                         },
                         dataSrc: function(response) {
-                            console.log('Response:', response);
+                            console.log(response);
                             return response.data;
                         },
                         error: function(xhr) {
-                            console.error(xhr.responseJSON);
-                            setTableLoading(false);
+                            $('#tableLoading').addClass('is-hidden').attr('aria-hidden', 'true');
+                            $('.meta-table-wrap').attr('aria-busy', 'false');
                             $('#tableError').removeClass('d-none')
                                 .text('Gagal memuat data pesanan. Silakan coba kembali.');
                         }
@@ -362,12 +511,28 @@
                     columns: [
                         // CHECKBOX
                         {
-                            data: 'id',
+                            data: 'no_pesanan',
                             orderable: false,
                             searchable: false,
                             className: 'text-center px-2 py-2',
                             render: function(data, type, row) {
-                                const status = getRowStatusKey(row);
+                                const produk = Array.isArray(row?.pesanan_per_produk) ? row
+                                    .pesanan_per_produk : [];
+                                const belumDikerjakan = produk.some(function(item) {
+                                    return item.editor_id == null && item
+                                        .pengerjaan_editor_at == null;
+                                });
+                                const semuaSelesai = produk.length > 0 && produk.every(function(item) {
+                                    return item.editor_id != null && item
+                                        .pengerjaan_editor_at != null;
+                                });
+                                const sedangDikerjakan = produk.some(function(item) {
+                                    return item.editor_id != null && item
+                                        .pengerjaan_editor_at == null;
+                                });
+                                const status = belumDikerjakan ? 'belum' :
+                                    semuaSelesai ? 'pengajuan' :
+                                    sedangDikerjakan ? 'proses' : 'belum';
                                 const disabled = status === 'belum';
                                 const $checkbox = $('<input>', {
                                     type: 'checkbox',
@@ -382,7 +547,7 @@
                                 return $checkbox.prop('outerHTML');
                             }
                         },
-                        // TANGGAL
+                        // BATAS KIRIM
                         {
                             data: 'batas_kirim_at',
                             name: 'batas_kirim_at',
@@ -428,7 +593,10 @@
                             defaultContent: '-',
                             className: 'px-2 py-2',
                             render: function(data) {
-                                return formatNama(data);
+                                const nama = data ?
+                                    data.toLowerCase().replace(/\b\w/g, huruf => huruf.toUpperCase()) :
+                                    '-';
+                                return $('<span>').text(nama).prop('outerHTML');
                             }
                         },
                         // NAMA CS
@@ -440,28 +608,43 @@
                             searchable: false,
                             className: 'px-2 py-2',
                             render: function(data) {
-                                return formatNama(data);
+                                const nama = data ?
+                                    data.toLowerCase().replace(/\b\w/g, huruf => huruf.toUpperCase()) :
+                                    '-';
+                                return $('<span>').text(nama).prop('outerHTML');
                             }
                         },
                         // PEMBAYARAN
                         {
-                            data: 'bukti_pembayaran.jenis_transaksi',
+                            data: 'bukti_pembayaran',
                             name: 'jenis_transaksi',
                             orderable: false,
                             searchable: false,
                             className: 'px-2 py-2 text-center',
                             render: function(data) {
-                                const jenis = (data ?? '-').toUpperCase();
+                                const jenis = (data?.jenis_transaksi ?? '-').toUpperCase();
                                 const warna = {
-                                    'COD': 'text-warning fw-bold bg-warning-subtle',
-                                    'NON-COD': 'text-success fw-bold bg-success-subtle',
-                                    'DP': 'text-primary fw-bold bg-primary-subtle'
-                                } [jenis] ?? 'text-secondary fw-bold bg-secondary-subtle';
+                                    'COD': 'text-white fw-bold bg-warning',
+                                    'NON-COD': 'text-white fw-bold bg-success',
+                                    'DP': 'text-white fw-bold bg-primary',
+                                    'POR': 'text-white fw-bold bg-danger'
+                                } [jenis] ?? 'text-white fw-bold bg-secondary';
 
-                                return $('<span>', {
-                                    class: `badge fw-medium ${warna}`,
-                                    text: jenis
-                                }).prop('outerHTML');
+                                const nominal = {
+                                    'COD': data?.cod,
+                                    'NON-COD': data?.non_cod,
+                                    'DP': data?.dp,
+                                    'POR': data?.por
+                                } [jenis] ?? 0;
+
+                                console.log(jenis, nominal)
+
+                                const rupiah = 'Rp ' + Number(nominal).toLocaleString('id-ID');
+
+                                return `
+                                    <span class="badge ${warna}">${jenis}</span>
+                                    <div class="small mt-1">${rupiah}</div>
+                                `;
                             }
                         },
                         // STATUS
@@ -472,7 +655,23 @@
                             searchable: false,
                             className: 'px-2 py-2',
                             render: function(data, type, row) {
-                                const status = getRowStatusKey(row);
+                                const produk = Array.isArray(row?.pesanan_per_produk) ? row
+                                    .pesanan_per_produk : [];
+                                const belumDikerjakan = produk.some(function(item) {
+                                    return item.editor_id == null && item
+                                        .pengerjaan_editor_at == null;
+                                });
+                                const semuaSelesai = produk.length > 0 && produk.every(function(item) {
+                                    return item.editor_id != null && item
+                                        .pengerjaan_editor_at != null;
+                                });
+                                const sedangDikerjakan = produk.some(function(item) {
+                                    return item.editor_id != null && item
+                                        .pengerjaan_editor_at == null;
+                                });
+                                const status = belumDikerjakan ? 'belum' :
+                                    semuaSelesai ? 'pengajuan' :
+                                    sedangDikerjakan ? 'proses' : 'belum';
 
                                 if (status === 'pengajuan') {
                                     return '<span class="badge bg-success-subtle text-success fw-medium">Pengajuan</span>';
@@ -511,260 +710,27 @@
                     },
                     drawCallback: function() {
                         const api = this.api();
-                        setTableLoading(false);
+                        $('#tableLoading').addClass('is-hidden').attr('aria-hidden', 'true');
+                        $('.meta-table-wrap').attr('aria-busy', 'false');
                         updateTableInfo(api, '#tableInfo', '#footerInfo');
                         renderPagination(api, '#paginationTable');
-                        syncCheckbox();
+
+                        $('#tableDataView .check-item').each(function() {
+                            const id = String($(this).val());
+                            const disabled = $(this).prop('disabled');
+                            const checked = !disabled && selectedIds.has(id);
+
+                            if (disabled) selectedIds.delete(id);
+
+                            $(this).prop('checked', checked);
+                            $(this).closest('tr').toggleClass('table-primary', checked);
+                        });
+
+                        $('#selectedCount').text(selectedIds.size ? `(${selectedIds.size})` : '');
+                        $('#btnAjukanResi').prop('disabled', !selectedIds.size);
                     }
                 });
-            }
-
-            function formatNama(data) {
-                const nama = data ?
-                    data.toLowerCase().replace(/\b\w/g, huruf => huruf.toUpperCase()) :
-                    '-';
-                return $('<span>').text(nama).prop('outerHTML');
-            }
-
-            function getRowStatusKey(row) {
-                const produk = Array.isArray(row?.pesanan_per_produk) ? row.pesanan_per_produk : [];
-                const belumDikerjakan = produk.some(function(item) {
-                    return item.editor_id == null && item.pengerjaan_editor_at == null;
-                });
-                const pengajuan = produk.length > 0 && produk.every(function(item) {
-                    return item.editor_id != null && item.pengerjaan_editor_at != null;
-                });
-                const sedangDikerjakan = produk.some(function(item) {
-                    return item.editor_id != null && item.pengerjaan_editor_at == null;
-                });
-
-                if (belumDikerjakan) return 'belum';
-                if (pengajuan) return 'pengajuan';
-                if (sedangDikerjakan) return 'proses';
-                return 'belum';
-            }
-
-            function escapeHtml(value) {
-                return $('<div>').text(value ?? '-').html();
-            }
-
-            function showDetailPerProduk(row) {
-                const produkList = Array.isArray(row.pesanan_per_produk) ? row.pesanan_per_produk : [];
-
-                $('#detailNoPesanan').text(row.no_pesanan ?? '-');
-                $('#detailNamaPembeli').text(row.nama_pembeli ?? '-');
-                $('#detailJumlahProduk').text(produkList.length);
-
-                const html = produkList.length ? produkList.map(function(produk, index) {
-                    const editorId = produk.editor_id;
-                    const selesaiAt = produk.pengerjaan_editor_at;
-                    let status = 'Belum dikerjakan';
-                    let statusClass = 'bg-secondary-subtle text-secondary-emphasis';
-
-                    if (editorId !== null && editorId !== undefined && !selesaiAt) {
-                        status = 'Sedang dikerjakan';
-                        statusClass = 'bg-warning-subtle text-warning-emphasis';
-                    } else if (editorId !== null && editorId !== undefined && selesaiAt) {
-                        status = 'Selesai';
-                        statusClass = 'bg-success-subtle text-success';
-                    }
-
-                    return `
-                        <tr>
-                            <td class="text-center">${index + 1}</td>
-                            <td class="fw-semibold">${escapeHtml(produk.nama_produk)}</td>
-                            <td>${escapeHtml(produk.variasi)}</td>
-                            <td>${escapeHtml(produk.produk?.kategori?.nama_kategori)}</td>
-                            <td>${escapeHtml(produk.editor?.name)}</td>
-                            <td>
-                                <span class="badge ${statusClass}">
-                                    ${status}
-                                </span>
-                            </td>
-                        </tr>
-                    `;
-                }).join('') : `
-                    <tr>
-                        <td colspan="6" class="text-center text-muted">Belum ada data produk.</td>
-                    </tr>
-                `;
-
-                $('#detailProdukBody').html(html);
-                bootstrap.Modal.getOrCreateInstance($('#modalDetailPesanan')[0]).show();
-            }
-
-            async function copyDetailNoPesanan() {
-                const value = $('#detailNoPesanan').text().trim();
-                if (!value || value === '-') return;
-
-                try {
-                    if (navigator.clipboard?.writeText) {
-                        await navigator.clipboard.writeText(value);
-                    } else {
-                        const $temporaryInput = $('<textarea>')
-                            .val(value)
-                            .css({
-                                position: 'fixed',
-                                opacity: 0
-                            })
-                            .appendTo('body');
-                        $temporaryInput[0].select();
-                        document.execCommand('copy');
-                        $temporaryInput.remove();
-                    }
-
-                    const $button = $('#btnCopyDetailNoPesanan');
-                    const originalIcon = $button.html();
-
-                    $button.html('<i class="bi bi-check2 text-dark"></i>')
-                        .attr('title', 'Nomor pesanan tersalin');
-
-                    setTimeout(function() {
-                        $button.html(originalIcon)
-                            .attr('title', 'Salin nomor pesanan');
-                    }, 1500);
-                } catch (error) {
-                    console.warn('Nomor pesanan gagal disalin:', error);
-                }
-            }
-
-            // LOADING TABLE
-            function setTableLoading(isLoading) {
-                const $tableLoading = $('#tableLoading');
-                const $tableWrap = $('.meta-table-wrap');
-
-                $tableLoading.toggleClass('is-hidden', !isLoading);
-                $tableLoading.attr('aria-hidden', String(!isLoading));
-                $tableWrap.attr('aria-busy', String(isLoading));
-            }
-
-            // FILTER PENCARIAN
-            function filterCari() {
-                const keyword = $(this).val();
-                clearTimeout(searchTimer);
-                searchTimer = setTimeout(function() {
-                    clearSelection();
-                    table.search(keyword).draw();
-                }, 350);
-            }
-
-            // FILTER CS DAN TANGGAL
-            function filterData() {
-                clearTimeout(searchTimer);
-                clearSelection();
-                table.search($('#filterCari').val()).draw();
-            }
-
-            // LIMIT DATA
-            function filterLimit() {
-                table.page.len(Number($(this).val())).draw();
-            }
-
-            // RESET FILTER
-            function resetFilter() {
-                clearTimeout(searchTimer);
-                $('#filterCari, #filterCS, #filterTanggal').val('');
-                $('#filterLimit').val('20');
-                clearSelection();
-                table.search('')
-                    .page.len(20)
-                    .order([
-                        [1, 'desc']
-                    ])
-                    .draw();
-            }
-
-            // CHECKBOX INDIVIDUAL
-            function checkItem() {
-                const id = String($(this).val());
-                if ($(this).prop('disabled')) {
-                    $(this).prop('checked', false);
-                    selectedIds.delete(id);
-                    updateSelection();
-                    return;
-                }
-
-                const checked = $(this).prop('checked');
-
-                if (checked) {
-                    selectedIds.add(id);
-                } else {
-                    selectedIds.delete(id);
-                }
-
-                $(this).closest('tr').toggleClass('table-primary', checked);
-                updateSelection();
-            }
-
-            // PILIH PESANAN BERDASARKAN STATUS PADA HALAMAN AKTIF
-            function selectRowsByStatus(statusFilter) {
-                selectedIds.clear();
-
-                $('#tableDataView .check-item').each(function() {
-                    const id = String($(this).val());
-                    const status = $(this).attr('data-status');
-                    const isEligible = statusFilter === 'semua' ? status !== 'belum' : status === statusFilter;
-                    const checked = isEligible && !$(this).prop('disabled');
-
-                    $(this).prop('checked', checked);
-                    if (checked) {
-                        selectedIds.add(id);
-                    } else {
-                        selectedIds.delete(id);
-                    }
-
-                    $(this).closest('tr').toggleClass('table-primary', checked);
-                });
-
-                updateSelection();
-            }
-
-            // SINKRONISASI CHECKBOX
-            function syncCheckbox() {
-                $('#tableDataView .check-item').each(function() {
-                    const id = String($(this).val());
-                    const disabled = $(this).prop('disabled');
-                    const checked = !disabled && selectedIds.has(id);
-
-                    if (disabled) selectedIds.delete(id);
-
-                    $(this).prop('checked', checked);
-                    $(this).closest('tr').toggleClass('table-primary', checked);
-                });
-
-                updateSelection();
-            }
-
-            // UPDATE DATA TERPILIH
-            function updateSelection() {
-                const count = selectedIds.size;
-
-                $('#selectedCount').text(count > 0 ? `(${count})` : '');
-                $('#btnAjukanResi').prop('disabled', count === 0);
-            }
-
-            // RESET CHECKBOX
-            function clearSelection() {
-                selectedIds.clear();
-                syncCheckbox();
-            }
-
-            // MODAL AJUKAN RESI
-            function modalPengajuan() {
-                if (!selectedIds.size) return;
-                $('#jumlahPengajuan').text(selectedIds.size);
-                bootstrap.Modal.getOrCreateInstance(
-                    $('#modalPengajuanResi')[0]
-                ).show();
-            }
-
-            // KONFIRMASI PENGAJUAN RESI
-            function konfirmasiPengajuan() {
-                const ids = Array.from(selectedIds);
-                if (!ids.length) return;
-                console.log('Pesanan dipilih:', ids);
-                alert('Endpoint pengajuan resi belum dihubungkan.');
-            }
+            });
         </script>
     @endpush
 @endsection
