@@ -387,13 +387,13 @@ class pesananController extends Controller
     /**
      * Store Pesanan
      *
-     * Membuat pesanan baru dari platform Marketplace atau Meta.
-     * Satu pesanan dapat memiliki beberapa produk dengan request 
-     * foto custom dan catatan masing-masing.
+     * Membuat pesanan baru dari platform Meta.
+     * Mendukung integrasi wilayah dan ekspedisi Mengantar, pembayaran
+     * COD, NON-COD, DP, POR, serta beberapa produk dalam satu pesanan.
      *
      * ## Header Request
      *
-     * ```
+     * ```http
      * Accept: application/json
      * Authorization: Bearer {token}
      * Content-Type: multipart/form-data
@@ -403,225 +403,426 @@ class pesananController extends Controller
      *
      * ### 01. Data Pesanan
      *
-     * | Parameter | Tipe | Wajib | Keterangan |
-     * |-----------|------|-------|------------|
-     * | no_pesanan | string | Ya | Nomor pesanan unik |
-     * | platform | string | Ya | marketplace / meta |
-     * | tanggal | datetime | Ya | Tanggal pesanan |
-     * | tanggal_order | datetime | Ya | Tanggal order |
-     * | user_id | integer | Ya | ID pengguna / CS |
-     * | nama_pembeli | string | Ya | Nama pembeli |
-     * | total_hpp | integer | Ya | Total HPP |
-     * | total_harga | integer | Ya | Total harga jual |
-     * | total_admin | integer | Ya | Biaya admin |
-     * | chat_masuk_at | datetime | Ya | Waktu chat masuk |
-     * | resi_print_count | integer | Ya | Jumlah cetak resi |
+     * ```text
+     * no_pesanan       : string   (Wajib)
+     * platform         : string   (Wajib)
+     * tanggal          : datetime (Wajib)
+     * tanggal_order    : datetime (Wajib)
+     * user_id          : integer  (Wajib)
+     * nama_pembeli     : string   (Wajib)
+     * kurir            : string   (Wajib)
+     * total_hpp        : numeric  (Wajib)
+     * total_harga      : numeric  (Wajib)
+     * total_admin      : numeric  (Wajib)
+     * chat_masuk_at    : datetime (Opsional)
+     * notes            : string   (Opsional)
+     * ```
+     *
+     * **Keterangan:**
+     *
+     * - `no_pesanan` : Nomor unik pesanan.
+     * - `platform` : Marketplace atau Meta (`marketplace`, `meta`).
+     * - `tanggal` : Tanggal dan waktu input pesanan.
+     * - `tanggal_order` : Tanggal dan waktu order pelanggan.
+     * - `user_id` : ID pengguna atau CS yang membuat pesanan.
+     * - `nama_pembeli` : Nama lengkap pembeli.
+     * - `kurir` : Kode ekspedisi yang dipilih.
+     * - `total_hpp` : Total harga pokok produk.
+     * - `total_harga` : Total harga jual pesanan.
+     * - `total_admin` : Total biaya admin.
+     * - `chat_masuk_at` : Waktu pertama pelanggan menghubungi CS.
+     * - `notes` : Catatan tambahan pesanan.
      *
      * ### 02. Alamat Pengiriman
      *
-     * | Parameter | Tipe | Wajib | Keterangan |
-     * |-----------|------|-------|------------|
-     * | provinsi | string | Ya | Kode provinsi |
-     * | kabupaten_kota | string | Ya | Kode kabupaten/kota |
-     * | kecamatan | string | Ya | Kode kecamatan |
-     * | desa | string | Ya | Kode lengkap desa |
-     * | alamat_lengkap | string | Ya | Alamat pembeli |
-     * | phone | string | Ya | Nomor telepon format 628.... |
+     * ```text
+     * id_alamat_mengantar : string (Wajib)
+     * PROVINCE_NAME       : string (Wajib)
+     * CITY_NAME           : string (Wajib)
+     * DISTRICT_NAME       : string (Wajib)
+     * SUBDISTRICT_NAME    : string (Wajib)
+     * ZIP_CODE            : string (Wajib)
+     * phone               : string (Wajib)
+     * ```
      *
-     * ### 03. Pembayaran
+     * **Keterangan:**
      *
-     * | Parameter | Tipe | Wajib | Keterangan |
-     * |-----------|------|-------|------------|
-     * | jenis_transaksi | string | Ya | cod / non-cod / dp |
-     * | cod | numeric | Tidak | Nominal COD |
-     * | non_cod | numeric | Tidak | Nominal NON-COD |
-     * | dp | numeric | Tidak | Nominal uang muka |
-     * | bukti_bayar | file | Tidak | JPG, PNG, PDF maks. 5 MB |
+     * - `id_alamat_mengantar` : Field `_id` wilayah dari Mengantar.
+     * - `PROVINCE_NAME` : Nama provinsi.
+     * - `CITY_NAME` : Nama kota atau kabupaten.
+     * - `DISTRICT_NAME` : Nama kecamatan.
+     * - `SUBDISTRICT_NAME` : Nama desa atau kelurahan.
+     * - `ZIP_CODE` : Kode pos wilayah.
+     * - `phone` : Nomor telepon pembeli dengan format 628xxxxxxxxxx.
      *
-     * ### 04. Pesanan Per Produk
+     * Data wilayah didapatkan melalui endpoint:
      *
-     * Parameter `pesanan_perproduk` berupa array.
-     * Minimal 1 produk dan dapat berisi banyak produk.
+     * ```http
+     * GET /api/mengantar/cari-alamat
+     * ```
      *
-     * | Parameter | Tipe | Wajib | Keterangan |
-     * |-----------|------|-------|------------|
-     * | nama_produk | string | Ya | Nama produk |
-     * | variasi | string | Ya | Variasi produk |
-     * | jumlah | integer | Ya | Jumlah produk |
-     * | hpp | numeric | Ya | HPP per satuan |
-     * | harga | numeric | Ya | Harga jual per satuan |
-     * | sku | string | Ya | SKU produk |
-     * | custom | string | Ya | Detail custom |
-     * | status_pesanan | integer | Tidak | Status produk |
-     * | mutasi_stok_id | integer | Tidak | ID mutasi stok |
-     * | catatan | string | Ya | Catatan editor |
-     * | foto_produk | file | Ya | Foto JPG/PNG maks. 5 MB |
+     * ### 03. Kode Ekspedisi
+     *
+     * Gunakan kode ekspedisi sesuai ketentuan API Mengantar.
+     *
+     * ```text
+     * JNE       : JNE
+     * JT        : J&T Express
+     * SiCepat   : SiCepat Express
+     * Sap       : SAP Express
+     * iDexpress : ID Express
+     * lion      : Lion Parcel
+     * anteraja  : AnterAja
+     * pos       : Pos Indonesia
+     * spx       : SPX Express
+     * ```
+     *
+     * Daftar ekspedisi berdasarkan wilayah tujuan dapat diperoleh melalui:
+     *
+     * ```http
+     * GET /api/mengantar/ekspedisi
+     * ```
+     *
+     * ### 04. Data Pembayaran
+     *
+     * ```text
+     * jenis_transaksi : string  (Wajib)
+     * cod             : numeric (Opsional)
+     * non_cod         : numeric (Opsional)
+     * dp              : numeric (Opsional)
+     * por             : numeric (Opsional)
+     * bukti_bayar     : file    (Opsional)
+     * ```
+     *
+     * **Keterangan:**
+     *
+     * - `jenis_transaksi` : Jenis pembayaran yang digunakan.
+     * - `cod` : Nominal pembayaran COD.
+     * - `non_cod` : Nominal pembayaran NON-COD.
+     * - `dp` : Nominal pembayaran uang muka.
+     * - `por` : Nominal pembayaran POR.
+     * - `bukti_bayar` : File bukti pembayaran pelanggan.
+     *
+     * **Jenis transaksi:**
+     *
+     * ```text
+     * cod      : Cash On Delivery
+     * non-cod  : Pembayaran NON-COD
+     * dp       : Pembayaran uang muka
+     * por      : Pembayaran POR
+     * ```
+     *
+     * **Ketentuan file bukti pembayaran:**
+     *
+     * - Format JPG, JPEG, PNG, atau PDF.
+     * - Maksimal ukuran file 5 MB.
+     * - File diunggah ke direktori `TF_META` pada FileGator.
+     * - Nama file menggunakan nomor pesanan dan ekstensi asli.
+     *
+     * ### 05. Pesanan Per Produk
+     *
+     * Parameter `pesanan_perproduk` dikirim dalam bentuk array.
+     * Satu pesanan dapat memiliki beberapa produk.
+     *
+     * ```text
+     * nama_produk     : string  (Wajib)
+     * variasi         : string  (Opsional)
+     * jumlah          : integer (Wajib)
+     * hpp             : numeric (Wajib)
+     * harga           : numeric (Wajib)
+     * sku             : string  (Wajib)
+     * status_pesanan  : integer (Opsional)
+     * mutasi_stok_id  : integer (Opsional)
+     * catatan         : string  (Opsional)
+     * foto_produk     : array   (Opsional)
+     * ```
+     *
+     * **Keterangan:**
+     *
+     * - `nama_produk` : Nama produk yang dipesan.
+     * - `variasi` : Nama variasi produk.
+     * - `jumlah` : Jumlah produk yang dipesan.
+     * - `hpp` : Harga pokok produk per satuan.
+     * - `harga` : Harga jual produk per satuan.
+     * - `sku` : Kode SKU produk.
+     * - `status_pesanan` : Status produk, default 0.
+     * - `mutasi_stok_id` : ID mutasi stok apabila tersedia.
+     * - `catatan` : Catatan tambahan atau request desain.
+     * - `foto_produk` : Array file foto request pelanggan.
+     *
+     * **Ketentuan produk custom:**
+     *
+     * Status custom ditentukan secara otomatis berdasarkan
+     * karakter terakhir SKU produk.
+     *
+     * ```text
+     * GKA0997C : Custom     (1)
+     * GKA0997  : Non-Custom (0)
+     * ```
+     *
+     * Parameter `custom` tidak perlu dikirim dari frontend.
+     *
+     * **Ketentuan foto produk:**
+     *
+     * - Mendukung beberapa foto untuk setiap produk.
+     * - Format JPG, JPEG, atau PNG.
+     * - Maksimal 5 foto per produk.
+     * - Maksimal ukuran 5 MB per foto.
+     * - File disimpan pada direktori `REQ_FOTO` di FileGator.
+     * - Setiap foto disimpan sebagai record terpisah pada ReqFoto.
+     *
+     * ## Data Otomatis dari Backend
+     *
+     * Parameter berikut tidak perlu dikirim dari frontend.
+     *
+     * ```text
+     * status               : proses
+     * status_cek           : 0
+     * no_resi              : null
+     * resi_printed_at      : null
+     * resi_last_printed_at : null
+     * resi_printed_by      : null
+     * resi_print_count     : 0
+     * id_toko              : null
+     * id_user_kirim        : null
+     * tanggal_kirim        : null
+     * pencairan            : null
+     * ```
+     *
+     * **Perhitungan otomatis:**
+     *
+     * - `username` mengikuti nama pembeli.
+     * - `input_at` mengikuti parameter tanggal.
+     * - `batas_kirim_at` dihitung dari tanggal_order ditambah 3 hari.
+     * - `custom` ditentukan berdasarkan SKU produk.
      *
      * ## Contoh Request
      *
-     * Contoh data pesanan utama:
+     * ### Data Pesanan Utama
      *
      * ```json
      * {
-     *   "no_pesanan": "261111004A",
-     *   "platform": "meta",
-     *   "tanggal": "2026-11-11 11:30:00",
-     *   "tanggal_order": "2026-11-11 11:30:00",
-     *   "user_id": 33,
-     *   "nama_pembeli": "Yanto",
-     *   "total_hpp": 45000,
-     *   "total_harga": 150000,
-     *   "total_admin": 10000,
-     *   "chat_masuk_at": "2026-11-11 11:30:00",
-     *   "resi_print_count": 0,
-     *   "provinsi": "35",
-     *   "kabupaten_kota": "18",
-     *   "kecamatan": "06",
-     *   "desa": "35.18.06.2008",
-     *   "alamat_lengkap": "Tanjung Tani, Prambon, Nganjuk",
-     *   "phone": "6281276435511",
-     *   "jenis_transaksi": "dp",
-     *   "cod": 100000,
-     *   "non_cod": 0,
-     *   "dp": 50000
+     *     "no_pesanan": "261211004A",
+     *     "platform": "meta",
+     *     "tanggal": "2026-12-11 10:30:00",
+     *     "tanggal_order": "2026-12-11 10:30:00",
+     *     "user_id": 33,
+     *     "nama_pembeli": "Yanto",
+     *     "kurir": "JT",
+     *     "total_hpp": 45000,
+     *     "total_harga": 150000,
+     *     "total_admin": 10000,
+     *     "chat_masuk_at": "2026-12-11 09:00:00",
+     *     "notes": "Pesanan segera diproses",
+     *     "id_alamat_mengantar": "5fc638f9f8f44b34aa4c7f30",
+     *     "PROVINCE_NAME": "JAWA TIMUR",
+     *     "CITY_NAME": "NGANJUK",
+     *     "DISTRICT_NAME": "PRAMBON",
+     *     "SUBDISTRICT_NAME": "TANJUNG TANI",
+     *     "ZIP_CODE": "64484",
+     *     "phone": "6281234567890",
+     *     "jenis_transaksi": "dp",
+     *     "cod": 100000,
+     *     "non_cod": 0,
+     *     "dp": 50000,
+     *     "por": 0
      * }
      * ```
      *
-     * ### Contoh Pesanan Per Produk
+     * ### Data Pesanan Per Produk
      *
-     * Contoh array berisi 2 produk:
+     * Contoh array berisi dua produk:
      *
      * ```json
      * [
-     *   {
-     *     "nama_produk": "Gantungan Kunci Akrilik Custom Foto",
-     *     "variasi": "CUSTOM FOTO, 6 CM",
-     *     "jumlah": 2,
-     *     "hpp": 10000,
-     *     "harga": 25000,
-     *     "sku": "GCK001",
-     *     "custom": "Foto wajah dan nama Yanto",
-     *     "status_pesanan": 0,
-     *     "mutasi_stok_id": null,
-     *     "catatan": "Gunakan foto sesuai request",
-     *     "foto_produk": "[FILE: foto1.jpg]"
-     *   },
-     *   {
-     *     "nama_produk": "Emblem Akrilik Timbul Custom",
-     *     "variasi": "GOLD, 10 CM",
-     *     "jumlah": 1,
-     *     "hpp": 25000,
-     *     "harga": 100000,
-     *     "sku": "EMB001",
-     *     "custom": "Logo komunitas",
-     *     "status_pesanan": 0,
-     *     "mutasi_stok_id": null,
-     *     "catatan": "Warna gold",
-     *     "foto_produk": "[FILE: foto2.png]"
-     *   }
+     *     {
+     *         "nama_produk": "Gantungan Kunci Akrilik Custom",
+     *         "variasi": "CUSTOM FOTO, 6 CM",
+     *         "jumlah": 2,
+     *         "hpp": 10000,
+     *         "harga": 25000,
+     *         "sku": "GKA0997C",
+     *         "status_pesanan": 0,
+     *         "mutasi_stok_id": null,
+     *         "catatan": "Gunakan foto sesuai request pelanggan",
+     *         "foto_produk": [
+     *             "[FILE: foto1.jpg]",
+     *             "[FILE: foto2.png]"
+     *         ]
+     *     },
+     *     {
+     *         "nama_produk": "Emblem Akrilik Timbul",
+     *         "variasi": "GOLD, 10 CM",
+     *         "jumlah": 1,
+     *         "hpp": 25000,
+     *         "harga": 100000,
+     *         "sku": "EMB001",
+     *         "status_pesanan": 0,
+     *         "mutasi_stok_id": null,
+     *         "catatan": "Warna gold"
+     *     }
      * ]
      * ```
      *
-     * **Catatan:** JSON di atas adalah ilustrasi data.
-     * File foto harus diunggah menggunakan multipart/form-data,
-     * bukan sebagai string nama file.
+     * JSON di atas hanya merupakan ilustrasi struktur data.
+     * Pengiriman file harus menggunakan multipart/form-data.
      *
-     * ### Contoh Multipart Form
+     * ## Contoh Multipart Form
      *
-     * Setiap produk dikirim menggunakan indeks array.
+     * ### Data Pembayaran
      *
+     * ```text
+     * jenis_transaksi = dp
+     * cod             = 100000
+     * non_cod         = 0
+     * dp              = 50000
+     * por             = 0
+     * bukti_bayar     = (FILE)
      * ```
+     *
+     * ### Produk Pertama
+     *
+     * ```text
      * pesanan_perproduk[0][nama_produk] = Gantungan Kunci Akrilik
-     * pesanan_perproduk[0][variasi] = CUSTOM FOTO, 6 CM
-     * pesanan_perproduk[0][jumlah] = 2
-     * pesanan_perproduk[0][hpp] = 10000
-     * pesanan_perproduk[0][harga] = 25000
-     * pesanan_perproduk[0][sku] = GCK001
-     * pesanan_perproduk[0][custom] = Foto Yanto
-     * pesanan_perproduk[0][catatan] = Gunakan foto sesuai request
-     * pesanan_perproduk[0][foto_produk] = (FILE)
+     * pesanan_perproduk[0][variasi]     = CUSTOM FOTO
+     * pesanan_perproduk[0][jumlah]      = 2
+     * pesanan_perproduk[0][hpp]         = 10000
+     * pesanan_perproduk[0][harga]       = 25000
+     * pesanan_perproduk[0][sku]         = GKA0997C
+     * pesanan_perproduk[0][catatan]     = Gunakan foto pelanggan
+     * pesanan_perproduk[0][foto_produk][0] = (FILE)
+     * pesanan_perproduk[0][foto_produk][1] = (FILE)
+     * ```
      *
+     * ### Produk Kedua
+     *
+     * ```text
      * pesanan_perproduk[1][nama_produk] = Emblem Akrilik
-     * pesanan_perproduk[1][variasi] = GOLD, 10 CM
-     * pesanan_perproduk[1][jumlah] = 1
-     * pesanan_perproduk[1][hpp] = 25000
-     * pesanan_perproduk[1][harga] = 100000
-     * pesanan_perproduk[1][sku] = EMB001
-     * pesanan_perproduk[1][custom] = Logo komunitas
-     * pesanan_perproduk[1][catatan] = Warna gold
-     * pesanan_perproduk[1][foto_produk] = (FILE)
-     *
+     * pesanan_perproduk[1][variasi]     = GOLD
+     * pesanan_perproduk[1][jumlah]      = 1
+     * pesanan_perproduk[1][hpp]         = 25000
+     * pesanan_perproduk[1][harga]       = 100000
+     * pesanan_perproduk[1][sku]         = EMB001
+     * pesanan_perproduk[1][catatan]     = Warna gold
      * ```
      *
      * ## Contoh Response
      *
-     * ### Berhasil - HTTP 201
+     * ### Berhasil — HTTP 201
+     *
+     * Contoh response setelah perbaikan return buktiBayar pada service.
+     * Response berikut menggunakan sebagian field dari model.
      *
      * ```json
      * {
-     *   "success": true,
-     *   "message": "Pesanan berhasil dibuat",
-     *   "data": {
-     *     "no_pesanan": "261111005A",
-     *     "platform": "meta",
-     *     "tanggal": "2026-11-10T17:00:00.000000Z",
-     *     "input_at": "2026-11-11T04:30:00.000000Z",
-     *     "no_resi": null,
-     *     "resi_printed_at": null,
-     *     "resi_last_printed_at": null,
-     *     "resi_printed_by": null,
-     *     "resi_print_count": 0,
-     *     "id_toko": null,
-     *     "id_user": "33",
-     *     "id_user_kirim": null,
-     *     "tanggal_kirim": null,
-     *     "nama_pembeli": "Yanto",
-     *     "username": "Yanto",
-     *     "kurir": null,
-     *     "status": "proses",
-     *     "status_cek": false,
-     *     "total_hpp": "45000.00",
-     *     "total_harga": "150000.00",
-     *     "total_admin": "10000.00",
-     *     "pencairan": null,
-     *     "chat_masuk_at": "2026-11-11 11:30:00",
-     *     "batas_kirim_at": "2026-11-14T04:30:00.000000Z"
-     *   }
+     *     "success": true,
+     *     "message": "Pesanan berhasil dibuat",
+     *     "data": {
+     *         "pesanan": {
+     *             "no_pesanan": "261211004A",
+     *             "platform": "meta",
+     *             "tanggal": "2026-12-11",
+     *             "input_at": "2026-12-11 10:30:00",
+     *             "no_resi": null,
+     *             "resi_print_count": 0,
+     *             "id_user": 33,
+     *             "nama_pembeli": "Yanto",
+     *             "username": "Yanto",
+     *             "kurir": "JT",
+     *             "status": "proses",
+     *             "status_cek": 0,
+     *             "total_hpp": 45000,
+     *             "total_harga": 150000,
+     *             "total_admin": 10000,
+     *             "pencairan": null,
+     *             "notes": "Pesanan segera diproses",
+     *             "chat_masuk_at": "2026-12-11 09:00:00",
+     *             "batas_kirim_at": "2026-12-14 10:30:00"
+     *         },
+     *         "customerAddress": {
+     *             "no_pesanan": "261211004A",
+     *             "id_alamat_mengantar": "5fc638f9f8f44b34aa4c7f30",
+     *             "provinsi": "JAWA TIMUR",
+     *             "kabupaten_kota": "NGANJUK",
+     *             "kecamatan": "PRAMBON",
+     *             "desa": "TANJUNG TANI",
+     *             "alamat_lengkap": "64484",
+     *             "phone": "6281234567890"
+     *         },
+     *         "buktiBayar": {
+     *             "no_pesanan": "261211004A",
+     *             "jenis_transaksi": "dp",
+     *             "cod": 100000,
+     *             "non_cod": 0,
+     *             "dp": 50000,
+     *             "por": 0,
+     *             "bukti_bayar": "TF_META/261211004A.jpg"
+     *         }
+     *     }
      * }
      * ```
      *
-     * ### Gagal Validasi - HTTP 422
+     * ### Unauthorized — HTTP 401
      *
      * ```json
      * {
-     *   "message": "The pesanan perproduk field is required.",
-     *   "errors": {
-     *     "pesanan_perproduk": [
-     *       "The pesanan perproduk field is required."
-     *     ]
-     *   }
+     *     "message": "Unauthenticated."
      * }
      * ```
      *
-     * ### Gagal Menyimpan - HTTP 500
+     * ### Forbidden — HTTP 403
+     *
+     * Pengguna tidak memiliki hak akses terhadap endpoint.
+     *
+     * ### Gagal Validasi — HTTP 422
      *
      * ```json
      * {
-     *   "success": false,
-     *   "message": "Gagal membuat pesanan",
-     *   "error": null
+     *     "message": "The no pesanan field is required.",
+     *     "errors": {
+     *         "no_pesanan": [
+     *             "The no pesanan field is required."
+     *         ]
+     *     }
+     * }
+     * ```
+     *
+     * ### Gagal Menyimpan — HTTP 500
+     *
+     * ```json
+     * {
+     *     "success": false,
+     *     "message": "Gagal membuat pesanan",
+     *     "error": null
      * }
      * ```
      *
      * ## Catatan
      *
-     * - Request wajib multipart/form-data.
-     * - Minimal satu produk dalam satu pesanan.
-     * - Setiap produk wajib memiliki foto_produk.
-     * - Setiap produk disimpan sebagai record terpisah.
-     * - Foto produk diunggah ke FileGator.
+     * - Request menggunakan multipart/form-data untuk pengiriman file.
      * - Nomor pesanan harus unik.
-     * - Contoh data hanya untuk testing.
+     * - Minimal satu produk dalam satu pesanan.
+     * - Nama wilayah menggunakan data dari API Mengantar,
+     *   bukan kode wilayah Kemendagri.
+     * - Nama parameter wilayah menggunakan huruf kapital sesuai
+     *   response pencarian alamat Mengantar.
+     * - Simpan field `_id` wilayah sebagai `id_alamat_mengantar`.
+     * - Kode ekspedisi Mengantar bersifat case sensitive.
+     * - Pastikan ekspedisi mendukung wilayah tujuan sebelum dipilih.
+     * - Nilai `custom` tidak perlu dikirim dari frontend.
+     * - SKU yang berakhiran C otomatis dianggap produk custom.
+     * - Nominal pembayaran yang tidak digunakan dapat dikirim 0.
+     * - Batas pengiriman otomatis ditambah 3 hari dari tanggal order.
+     * - Setiap produk disimpan sebagai record terpisah.
+     * - Setiap foto request disimpan sebagai record terpisah.
+     * - Penyimpanan database menggunakan database transaction.
+     * - Jika terjadi exception, perubahan database dibatalkan.
+     * - File yang sudah diunggah ke FileGator tidak otomatis
+     *   terhapus ketika database mengalami rollback.
+     * - Endpoint ini hanya menyimpan pesanan pada sistem internal,
+     *   belum membuat order pengiriman atau nomor resi Mengantar.
+     * - Contoh response dapat berbeda berdasarkan casting model.
+     * - Path file pada contoh response hanya sebagai ilustrasi.
      *
      * @requestMediaType multipart/form-data
      */
@@ -635,19 +836,20 @@ class pesananController extends Controller
             'tanggal_order' => 'required|date|before_or_equal:now',
             'user_id' => 'required|integer|exists:users,id',
             'nama_pembeli' => 'required|string|max:255',
-            'total_hpp' => 'required|integer|min:0',
-            'total_harga' => 'required|integer|min:0',
-            'total_admin' => 'required|integer|min:0',
-            'chat_masuk_at' => 'required|date|before_or_equal:now',
-            'resi_print_count' => 'required|int',
+            'kurir' => 'required|string|in:JNE,JT,SiCepat,Sap,iDexpress,lion,anteraja,pos,spx',
+            'total_hpp' => 'required|numeric|min:0',
+            'total_harga' => 'required|numeric|min:0',
+            'total_admin' => 'required|numeric|min:0',
+            'chat_masuk_at' => 'nullable|date|before_or_equal:now',
             'notes' => 'nullable|string',
 
             // 02. ALAMAT PENGIRIMAN
-            'provinsi' => 'required|string',
-            'kabupaten_kota' => 'required|string',
-            'kecamatan' => 'required|string',
-            'desa' => 'nullable|string',
-            'alamat_lengkap' => 'required|string|max:1000',
+            'id_alamat_mengantar' => 'required|string|size:24',
+            'PROVINCE_NAME' => 'required|string|max:255',
+            'CITY_NAME' => 'required|string|max:255',
+            'DISTRICT_NAME' => 'required|string|max:255',
+            'SUBDISTRICT_NAME' => 'required|string|max:255',
+            'ZIP_CODE' => 'required|string|digits:5',
             'phone' => ['required', 'regex:/^628[0-9]{7,12}$/'],
 
             // 03. PEMBAYARAN
@@ -655,32 +857,30 @@ class pesananController extends Controller
             'cod' => 'nullable|numeric|min:0',
             'non_cod' => 'nullable|numeric|min:0',
             'dp' => 'nullable|numeric|min:0',
+            'por' => 'nullable|numeric|min:0',
             'bukti_bayar' => 'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
 
             // 04. PESANAN PER PRODUK
             'pesanan_perproduk' => 'required|array|min:1',
             'pesanan_perproduk.*.nama_produk' => 'required|string',
-            'pesanan_perproduk.*.variasi' => 'required|string',
+            'pesanan_perproduk.*.variasi' => 'nullable|string',
             'pesanan_perproduk.*.jumlah' => 'required|integer|min:1',
             'pesanan_perproduk.*.hpp' => 'required|numeric|min:0',
             'pesanan_perproduk.*.harga' => 'required|numeric|min:0',
             'pesanan_perproduk.*.sku' => 'required|string',
-            'pesanan_perproduk.*.custom' => 'required|string',
             'pesanan_perproduk.*.status_pesanan' => 'nullable|integer',
             'pesanan_perproduk.*.mutasi_stok_id' => 'nullable|integer',
-            'pesanan_perproduk.*.catatan' => 'required|string',
+            'pesanan_perproduk.*.catatan' => 'nullable|string',
 
-            // FOTO PRODUK (MAKSIMAL 5 FOTO PER PRODUK)
-            'pesanan_perproduk.*.foto_produk' => 'nullable|array|min:1|max:5',
-            'pesanan_perproduk.*.foto_produk.*' => 'nullable|file|mimes:jpg,jpeg,png|max:5120',
+            // 05. FOTO PRODUK
+            'pesanan_perproduk.*.foto_produk' => 'nullable|array|max:5',
+            'pesanan_perproduk.*.foto_produk.*' => 'required|file|mimes:jpg,jpeg,png|max:5120',
         ]);
 
         DB::beginTransaction();
 
         try {
             $data = $pesananService->store($request);
-            // $sheed = $this->googleSheet($request, app(GoogleSheetsService::class));
-
             DB::commit();
 
             return response()->json([
@@ -1174,7 +1374,7 @@ class pesananController extends Controller
      *
      * ### Hasil Respon
      *
-          * HTTP 200 - OK
+     * HTTP 200 - OK
      *
      * ```json
      * {

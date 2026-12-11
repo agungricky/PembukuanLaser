@@ -434,7 +434,7 @@ class PesananService
                 'tanggal_kirim' => null,
                 'nama_pembeli' => $request->nama_pembeli,
                 'username' => $request->nama_pembeli,
-                'kurir' => null,
+                'kurir' => $request->kurir,
                 'status' => 'proses',
                 'status_cek' => 0,
                 'total_hpp' => $request->total_hpp,
@@ -452,11 +452,12 @@ class PesananService
 
             $customerAddress = customer_addresses::create([
                 'no_pesanan' => $pesanan->no_pesanan,
-                'provinsi' => $request->provinsi,
-                'kabupaten_kota' => $request->kabupaten_kota,
-                'kecamatan' => $request->kecamatan,
-                'desa' => $request->desa,
-                'alamat_lengkap' => $request->alamat_lengkap,
+                'id_alamat_mengantar'=>$request->id_alamat_mengantar,
+                'provinsi' => $request->PROVINCE_NAME,
+                'kabupaten_kota' => $request->CITY_NAME,
+                'kecamatan' => $request->DISTRICT_NAME,
+                'desa' => $request->SUBDISTRICT_NAME,
+                'alamat_lengkap' => $request->ZIP_CODE,
                 'phone' => $request->phone,
             ]);
 
@@ -527,7 +528,6 @@ class PesananService
                     ]);
                 }
             }
-
 
             return [
                 'pesanan' => $pesanan,

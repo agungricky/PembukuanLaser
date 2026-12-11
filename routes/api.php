@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\WilayahController as ApiWilayahController;
 use App\Http\Controllers\Api\ChatKlarifikasiMediaController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
+use App\Http\Controllers\Api\MengantarController;
 
 Route::post('/login', [AuthController::class, 'login'])->name('api.login');
 Route::get('/file', [FileGatorController::class, 'show'])
@@ -124,6 +125,19 @@ Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
                 Route::patch('/scan/update/{no_pesanan}', 'scanUpdate')->name('scanUpdate');
                 Route::get('/riwayat', 'riwayat')->name('riwayat');
             });
+        });
+    });
+
+    Route::group([
+        'middleware' => ['role:cs,packing'],
+        'docs_key' => 'mengantar',
+        'docs_title' => 'API Mengantar',
+        'prefix' => 'mengantar',
+        'as' => 'mengantar.',
+    ], function () {
+        Route::controller(MengantarController::class)->group(function () {
+            Route::get('/ekspedisi', 'ekspedisi')->name('ekspedisi');
+            Route::get('/cari-alamat', 'cariAlamat')->name('cariAlamat');
         });
     });
 });

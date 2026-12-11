@@ -8,6 +8,7 @@ class customer_addresses extends Model
 {
     protected $fillable = [
         'no_pesanan',
+        'id_alamat_mengantar',
         'provinsi',
         'kabupaten_kota',
         'kecamatan',
