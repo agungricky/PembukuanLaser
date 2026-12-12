@@ -158,6 +158,8 @@ class PesananKirimController extends Controller
         }
 
         if (empty($data)) {
+            Session::forget('preview_pencairan');
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'Seluruh pesanan berstatus KIRIM sudah berhasil diproses pencairannya.',
@@ -190,7 +192,6 @@ class PesananKirimController extends Controller
         ]);
 
         DB::beginTransaction();
-
         try {
             $updated = 0;
             $skipped = 0;
@@ -202,7 +203,6 @@ class PesananKirimController extends Controller
 
                 if ($noPesanan === '') {
                     $skipped++;
-
                     continue;
                 }
 
@@ -212,24 +212,29 @@ class PesananKirimController extends Controller
 
                 if (! $pesanan) {
                     $skipped++;
+                    continue;
+                }
 
+                $marketplacePesanan = Toko::where('id_toko', $pesanan->id_toko)
+                    ->value('marketplace');
+
+                if (strtolower(trim((string) $marketplacePesanan)) === 'tiktok' &&
+                    Pencairan::where('no_pesanan', $noPesanan)->exists()) {
+                    $skipped++;
                     continue;
                 }
 
                 $text = strtolower(trim($item['notes'] ?? ''));
                 if ($pesanan->status !== 'kirim') {
-                    if (
-                        $pesanan->status !== 'selesai' ||
+                    if ($pesanan->status !== 'selesai' ||
                         strtolower(trim($text ?? '')) !== 'penyesuaian afiliate'
                     ) {
                         $skipped++;
-
                         continue;
                     }
                 }
 
                 $jumlahPencairan = Pencairan::where('no_pesanan', $noPesanan)->count();
-
                 if ($jumlahPencairan < 2) {
                     $pencairanBaru = (float) ($item['pencairan'] ?? 0);
                     if ($pesanan->status === 'selesai' && strtolower(trim($text ?? '')) === 'penyesuaian afiliate') {
