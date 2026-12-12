@@ -5,20 +5,25 @@ namespace App\Http\Controllers;
 use App\Models\Pesanan;
 use App\Models\User;
 use App\Services\Location\WilayahIndo;
+use App\Services\Mengantar\MengantarService;
 use App\Services\Pesanan\PesananWebService;
 use App\Services\Pesanan\PesananService as PesananAppService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Yajra\DataTables\Facades\DataTables;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
+
 
 class MetaController extends Controller
 {
     public function __construct(
         protected PesananWebService $pesananWebService,
         protected PesananAppService $pesananAppService,
-        protected WilayahIndo $wilayahIndo
+        protected WilayahIndo $wilayahIndo,
+        protected MengantarService $mengantar
     ) {}
 
     public function dashboard()
@@ -29,7 +34,7 @@ class MetaController extends Controller
         $antreanPacking = $pesanan->whereNotNull('no_resi')->whereNull('foto_at')->count();
         $terlambat = $pesanan->whereNotNull('batas_kirim_at')->where('batas_kirim_at', '<', now()->startOfDay())->count();
 
-        return view('meta.dashboard', compact(
+        return view('meta.adminLogistik.dashboard', compact(
             'perluVerifikasi',
             'perluResi',
             'antreanPacking',
@@ -68,20 +73,20 @@ class MetaController extends Controller
 
         $isAdvertiser = $user->role === 'advertiser';
 
-        return view('meta.pesanan.rincian', compact('data', 'alamat', 'isAdvertiser'));
+        return view('meta.adminLogistik.pesanan.rincian', compact('data', 'alamat', 'isAdvertiser'));
     }
 
     public function pesananView(string $proses)
     {
         $dataCS = User::where('role', 'cs')->get();
         return match ($proses) {
-            'all' => view('meta.pesanan.semua_pesanan', compact('proses', 'dataCS')),
-            'proses' => view('meta.pesanan.proses', compact('proses', 'dataCS')),
-            'kirim' => view('meta.pesanan.kirim', compact('proses', 'dataCS')),
-            'selesai' => view('meta.pesanan.diterima', compact('proses', 'dataCS')),
-            'batal' => view('meta.pesanan.batal', compact('proses', 'dataCS')),
-            'ceking' => view('meta.pesanan.cek', compact('proses', 'dataCS')),
-            'urgent' => view('meta.pesanan.urgent', compact('proses', 'dataCS')),
+            'all' => view('meta.adminLogistik.pesanan.semua_pesanan', compact('proses', 'dataCS')),
+            'proses' => view('meta.adminLogistik.pesanan.proses', compact('proses', 'dataCS')),
+            'kirim' => view('meta.adminLogistik.pesanan.kirim', compact('proses', 'dataCS')),
+            'selesai' => view('meta.adminLogistik.pesanan.diterima', compact('proses', 'dataCS')),
+            'batal' => view('meta.adminLogistik.pesanan.batal', compact('proses', 'dataCS')),
+            'ceking' => view('meta.adminLogistik.pesanan.cek', compact('proses', 'dataCS')),
+            'urgent' => view('meta.adminLogistik.pesanan.urgent', compact('proses', 'dataCS')),
             default => abort(404),
         };
     }
@@ -100,9 +105,9 @@ class MetaController extends Controller
     {
         $userCS = User::where('role', 'cs')->where('platform', 'meta')->get();
         return match ($proses) {
-            'pengajuan' => view('meta.pesanan.pengajuan_resi', compact('proses', 'userCS')),
-            'proses' => view('meta.pesanan.sedang_pengajuan_resi', compact('proses', 'userCS')),
-            'cetak' => view('meta.pesanan.cetak_resi', compact('proses', 'userCS')),
+            'pengajuan' => view('meta.adminLogistik.resi.pengajuan_resi', compact('proses', 'userCS')),
+            'proses' => view('meta.adminLogistik.resi.sedang_pengajuan_resi', compact('proses', 'userCS')),
+            'cetak' => view('meta.adminLogistik.resi.cetak_resi', compact('proses', 'userCS')),
             // 'riwayat' => view('meta.pesanan.diterima', compact('proses', 'dataCS')),
             default => abort(404),
         };
@@ -152,5 +157,315 @@ class MetaController extends Controller
             });
 
         return DataTables::eloquent($query)->make(true);
+    }
+
+    public function create(Request $request): View
+    {
+        $orderNumbers = collect(Arr::wrap($request->query('orders', [])))
+            ->filter(fn ($value) => is_string($value) && trim($value) !== '')
+            ->map(fn ($value) => trim($value))
+            ->unique()
+            ->values();
+
+        $orders = Pesanan::query()
+            ->with(['customer_address', 'pesanan_per_produk'])
+            ->where('platform', 'meta')
+            ->where('status', 'proses')
+            ->whereNull('no_resi')
+            ->where('pengajuan_resi_meta', false)
+            ->whereHas('pesanan_per_produk', fn ($query) => $query->whereNotNull('editor_id'))
+            ->when($orderNumbers->isNotEmpty(), fn ($query) => $query->whereIn('no_pesanan', $orderNumbers))
+            ->get();
+
+        $pickupAddress = null;
+        try {
+            $pickupAddress = $this->mengantar->getConfiguredAddress();
+        } catch (\Throwable $exception) {
+            Log::warning('Gagal mengambil alamat pickup Mengantar untuk halaman create.', [
+                'exception' => $exception,
+            ]);
+        }
+
+        return view('meta.adminLogistik.resi.create_mengantar', [
+            'orders' => $orders,
+            'requestedOrderNumbers' => $orderNumbers,
+            'pickupDate' => $this->mengantar->getPickupDate(),
+            'pickupAddress' => $pickupAddress,
+        ]);
+    }
+
+    public function searchPickupAddress(Request $request)
+    {
+        $validated = $request->validate([
+            'keyword' => ['required', 'string', 'min:3', 'max:100'],
+        ]);
+
+        try {
+            $response = $this->mengantar->searchAddress($validated);
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $exception) {
+            Log::error('Gagal mencari wilayah pickup Mengantar.', ['exception' => $exception]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal terhubung ke layanan wilayah Mengantar.',
+            ], 502);
+        }
+    }
+
+    public function storePickupAddress(Request $request)
+    {
+        $validated = $this->validatePickupAddress($request);
+
+        try {
+            $response = $this->mengantar->addAddress($validated);
+
+            if ($response->successful() && $response->json('success') !== false) {
+                $addressId = data_get($response->json('data'), '_id');
+
+                if ($addressId) {
+                    $this->mengantar->setConfiguredAddressId($addressId);
+                }
+            }
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $exception) {
+            Log::error('Gagal menambahkan alamat pickup Mengantar.', ['exception' => $exception]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menambahkan alamat pickup.',
+            ], 502);
+        }
+    }
+
+    public function updatePickupAddress(Request $request, string $id)
+    {
+        $this->validatePickupAddressId($id);
+        $validated = $this->validatePickupAddress($request);
+
+        try {
+            $response = $this->mengantar->updateAddress($id, $validated);
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $exception) {
+            Log::error('Gagal memperbarui alamat pickup Mengantar.', [
+                'address_id' => $id,
+                'exception' => $exception,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui alamat pickup.',
+            ], 502);
+        }
+    }
+
+    public function destroyPickupAddress(string $id)
+    {
+        $this->validatePickupAddressId($id);
+
+        try {
+            $response = $this->mengantar->deleteAddress($id);
+
+            if ($response->successful() && $response->json('success') !== false) {
+                $this->mengantar->clearConfiguredAddressId($id);
+            }
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $exception) {
+            Log::error('Gagal menghapus alamat pickup Mengantar.', [
+                'address_id' => $id,
+                'exception' => $exception,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghapus alamat pickup.',
+            ], 502);
+        }
+    }
+
+    private function validatePickupAddress(Request $request): array
+    {
+        return $request->validate([
+            'PICKUP_NAME' => ['required', 'string', 'max:150'],
+            'PICKUP_PIC' => ['required', 'string', 'max:100'],
+            'PICKUP_PIC_PHONE' => ['required', 'string', 'max:30'],
+            'PICKUP_ADDRESS' => ['required', 'string', 'max:1000'],
+            'PICKUP_AUTOFILL' => ['required', 'string', 'size:24', 'regex:/^[a-fA-F0-9]+$/'],
+        ]);
+    }
+
+    private function validatePickupAddressId(string $id): void
+    {
+        validator(
+            ['id' => $id],
+            ['id' => ['required', 'string', 'size:24', 'regex:/^[a-fA-F0-9]+$/']]
+        )->validate();
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'orders' => ['required', 'array', 'min:1', 'max:20'],
+            'orders.*.no_pesanan' => ['required', 'string', 'max:50'],
+            'orders.*.receiver_name' => ['required', 'string', 'max:100'],
+            'orders.*.receiver_phone' => ['required', 'string', 'max:20'],
+            'orders.*.receiver_address' => ['required', 'string', 'max:1000'],
+            'orders.*.receiver_province' => ['nullable', 'string', 'max:100'],
+            'orders.*.receiver_city' => ['nullable', 'string', 'max:100'],
+            'orders.*.receiver_district' => ['nullable', 'string', 'max:100'],
+            'orders.*.receiver_subdistrict' => ['nullable', 'string', 'max:100'],
+            'orders.*.receiver_zip' => ['nullable', 'digits:5'],
+            'orders.*.courier' => ['required', 'string', 'max:50'],
+            'orders.*.service' => ['nullable', 'string', 'max:100'],
+            'orders.*.package_type' => ['required', 'in:parcel,document,other'],
+            'orders.*.goods_name' => ['required', 'string', 'max:255'],
+            'orders.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
+            'orders.*.weight' => ['required', 'numeric', 'min:1', 'max:100000'],
+            'orders.*.goods_value' => ['nullable', 'numeric', 'min:0'],
+            'orders.*.cod_value' => ['nullable', 'numeric', 'min:0'],
+            'orders.*.payment_type' => ['required', 'in:cod,non_cod'],
+            'orders.*.delivery_instruction' => ['nullable', 'string', 'max:500'],
+            'orders.*.dangerous_goods' => ['nullable', 'boolean'],
+            'orders.*.verified' => ['nullable', 'boolean'],
+        ]);
+
+        $numbers = collect($validated['orders'])
+            ->pluck('no_pesanan')
+            ->unique()
+            ->values();
+
+        $orders = Pesanan::query()
+            ->with(['customer_address', 'pesanan_per_produk'])
+            ->whereIn('no_pesanan', $numbers)
+            ->where('platform', 'meta')
+            ->where('status', 'proses')
+            ->whereNull('no_resi')
+            ->where('pengajuan_resi_meta', false)
+            ->whereHas('pesanan_per_produk', fn ($query) => $query->whereNotNull('editor_id'))
+            ->get()
+            ->keyBy('no_pesanan');
+
+        if ($orders->count() !== $numbers->count()) {
+            return back()
+                ->withInput()
+                ->with('error', 'Sebagian pesanan sudah berubah status atau tidak lagi tersedia untuk diajukan.');
+        }
+
+        try {
+            $pickupTimeId = $this->mengantar->getOrCreatePickupTime();
+        } catch (\Throwable $exception) {
+            Log::error('Gagal menyiapkan pickup Mengantar.', ['exception' => $exception]);
+
+            return back()
+                ->withInput()
+                ->with('error', 'Jadwal pickup Mengantar belum siap. Periksa konfigurasi dan koneksi Mengantar.');
+        }
+
+        $successes = [];
+        $failures = [];
+
+        foreach ($validated['orders'] as $input) {
+            $order = $orders->get($input['no_pesanan']);
+
+            if (!$order) {
+                continue;
+            }
+
+            try {
+                $response = $this->mengantar->createOrder(
+                    $this->makePayload($order, $input, $pickupTimeId)
+                );
+
+                $responseData = $response->json('data', []);
+                if (!$response->successful() || $response->json('success') === false) {
+                    $failures[] = $this->responseMessage($response, $order->no_pesanan);
+                    continue;
+                }
+
+                $trackingNumber = $this->trackingNumber($responseData);
+                $order->forceFill([
+                    'pengajuan_resi_meta' => true,
+                    'no_resi' => $trackingNumber ?: $order->no_resi,
+                    'kurir' => $input['courier'],
+                ])->save();
+
+                $successes[] = $order->no_pesanan;
+            } catch (\Throwable $exception) {
+                Log::error('Gagal membuat pesanan Mengantar.', [
+                    'no_pesanan' => $order->no_pesanan,
+                    'exception' => $exception,
+                ]);
+                $failures[] = "{$order->no_pesanan}: gagal terhubung ke Mengantar.";
+            }
+        }
+
+        $message = count($successes) . ' pesanan berhasil diajukan ke Mengantar.';
+        if ($failures !== []) {
+            $message .= ' ' . count($failures) . ' pesanan gagal diproses.';
+        }
+
+        return redirect()
+            ->route('meta.kelolaResi', ['proses' => 'proses'])
+            ->with(count($successes) > 0 ? 'success' : 'error', $message)
+            ->with('mengantar_failures', $failures);
+    }
+
+    private function makePayload(Pesanan $order, array $input, string $pickupTimeId): array
+    {
+        $address = $order->customer_address;
+
+        return array_filter([
+            'reference_id' => $order->no_pesanan,
+            'origin_id' => config('services.mengantar.origin_id'),
+            'pickup_time_id' => $pickupTimeId,
+            'pickup_volume' => config('services.mengantar.pickup_volume', 'volumeMotor'),
+            'courier' => $input['courier'],
+            'service' => $input['service'] ?? null,
+            'receiver_name' => $input['receiver_name'],
+            'receiver_phone' => $input['receiver_phone'],
+            'receiver_address' => $input['receiver_address'],
+            'receiver_province' => $input['receiver_province'] ?? $address?->provinsi,
+            'receiver_city' => $input['receiver_city'] ?? $address?->kabupaten_kota,
+            'receiver_district' => $input['receiver_district'] ?? $address?->kecamatan,
+            'receiver_subdistrict' => $input['receiver_subdistrict'] ?? $address?->desa,
+            'receiver_zip' => $input['receiver_zip'] ?? null,
+            'package_type' => $input['package_type'],
+            'goods_name' => $input['goods_name'],
+            'quantity' => (int) $input['quantity'],
+            'weight' => (int) $input['weight'],
+            'goods_value' => (float) ($input['goods_value'] ?? $order->total_harga ?? 0),
+            'cod_value' => $input['payment_type'] === 'cod'
+                ? (float) ($input['cod_value'] ?? $order->total_harga ?? 0)
+                : 0,
+            'payment_type' => strtoupper($input['payment_type']),
+            'delivery_instruction' => $input['delivery_instruction'] ?? null,
+            'dangerous_goods' => (bool) ($input['dangerous_goods'] ?? false),
+        ], fn ($value) => $value !== null && $value !== '');
+    }
+
+    private function trackingNumber(mixed $data): ?string
+    {
+        if (!is_array($data)) {
+            return null;
+        }
+
+        foreach (['tracking_number', 'awb', 'waybill', 'resi', 'no_resi', 'tracking'] as $key) {
+            if (filled($data[$key] ?? null)) {
+                return (string) $data[$key];
+            }
+        }
+
+        return null;
+    }
+
+    private function responseMessage($response, string $orderNumber): string
+    {
+        $message = $response->json('message') ?: 'ditolak oleh Mengantar.';
+
+        return "{$orderNumber}: {$message}";
     }
 }

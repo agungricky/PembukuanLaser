@@ -370,10 +370,12 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::get('/resi/{proses}/json', 'kelolaResiJson')->name('kelolaResi.json');
 
             // Create Order Mengantar
-            Route::get('/mengantar/pesanan/create', [MetaMengantarController::class, 'create'])
-                ->name('mengantar.create');
-            Route::post('/mengantar/pesanan', [MetaMengantarController::class, 'store'])
-                ->name('mengantar.store');
+            Route::get('/mengantar/pesanan/create', 'create')->name('mengantar.create');
+            Route::post('/mengantar/pesanan','store')->name('mengantar.store');
+            Route::get('/mengantar/alamat-pickup/cari', 'searchPickupAddress')->name('mengantar.pickupAddress.search');
+            Route::post('/mengantar/alamat-pickup','storePickupAddress')->name('mengantar.pickupAddress.store');
+            Route::put('/mengantar/alamat-pickup/{id}', 'updatePickupAddress')->name('mengantar.pickupAddress.update');
+            Route::delete('/mengantar/alamat-pickup/{id}','destroyPickupAddress')->name('mengantar.pickupAddress.destroy');
     });
 
     // ===================== EDITOR META ===================== //

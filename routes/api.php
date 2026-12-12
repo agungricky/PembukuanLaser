@@ -138,6 +138,18 @@ Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
         Route::controller(MengantarController::class)->group(function () {
             Route::get('/ekspedisi', 'ekspedisi')->name('ekspedisi');
             Route::get('/cari-alamat', 'cariAlamat')->name('cariAlamat');
+            Route::get('/alamat-pengirim', 'alamatPengirim')->name('alamatPengirim');
+            Route::get('/jadwal-pickup', 'jadwalPickup')->name('jadwalPickup');
+            Route::get('/tanggal-pickup', 'tanggalPickup')->name('tanggalPickup');
+            Route::post('/buat-pesanan', 'buatPesanan')->name('buatPesanan');
+            Route::get('/daftar-pesanan', 'daftarPesanan')->name('daftarPesanan');
+            Route::post('/cetak-label', 'cetakLabel')->name('cetakLabel');
+            Route::get('/cetak-label/{labelGenerationId}', 'statusCetakLabel')->name('statusCetakLabel');
+            Route::post('/alamat-pengirim', 'tambahAlamatPengirim')->name('tambahAlamatPengirim');
+            Route::put('/alamat-pengirim/{id}', 'editAlamatPengirim')->name('editAlamatPengirim');
+            Route::delete('/alamat-pengirim/{id}', 'hapusAlamatPengirim')->name('hapusAlamatPengirim');
+            Route::post('/jadwal-pickup', 'tambahJadwalPickup')->name('tambahJadwalPickup');
+            Route::post('/jadwal-pickup-otomatis', 'ambilAtauBuatJadwalPickup')->name('ambilAtauBuatJadwalPickup');
         });
     });
 });

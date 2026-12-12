@@ -10,7 +10,6 @@ use Illuminate\Support\Facades\Cache;
 
 class MengantarService
 {
-    // FUNCTION UTAMA KMUNIKASI DENGAN MENGANTAR
     protected function client(): PendingRequest
     {
         $url = config('services.mengantar.base_url');
@@ -31,25 +30,70 @@ class MengantarService
             ->timeout(30);
     }
 
-    // ALAMAT PENGIRIM
-    public function getAddresses(): Response
-    {
-        return $this->client()->get('address');
-    }
-
-    // PENCARIAN ALAMAT
     public function searchAddress(array $params): Response
     {
         return $this->client()->get('address/search', $params);
     }
 
-    // JADWAL PICKUP
+    public function checkShippingFee(array $params): Response
+    {
+        return $this->client()->get('order/estimate', $params);
+    }
+
+    public function getAddresses(): Response
+    {
+        return $this->client()->get('address');
+    }
+
+    public function getConfiguredAddressId(): ?string
+    {
+        if (Cache::has('mengantar:address_id')) {
+            return Cache::get('mengantar:address_id') ?: null;
+        }
+
+        return config('services.mengantar.address_id') ?: null;
+    }
+
+    public function getConfiguredAddress(): ?array
+    {
+        $addressId = $this->getConfiguredAddressId();
+
+        if (blank($addressId)) {
+            return null;
+        }
+
+        $response = $this->getAddresses();
+
+        if (!$response->successful() || !$response->json('success')) {
+            return null;
+        }
+
+        return collect($response->json('data', []))->first(
+            fn ($address) => data_get($address, '_id') === $addressId
+        );
+    }
+
+    public function setConfiguredAddressId(string $addressId): void
+    {
+        Cache::forever('mengantar:address_id', $addressId);
+        config(['services.mengantar.address_id' => $addressId]);
+    }
+
+    public function clearConfiguredAddressId(?string $addressId = null): void
+    {
+        if ($addressId === null || $addressId === $this->getConfiguredAddressId()) {
+            // Simpan penanda kosong agar fallback ke MENGANTAR_ADDRESS_ID tidak
+            // menghidupkan kembali alamat yang baru saja dihapus pada request berikutnya.
+            Cache::forever('mengantar:address_id', '');
+            config(['services.mengantar.address_id' => null]);
+        }
+    }
+
     public function getPickupTimes(): Response
     {
         return $this->client()->get('time');
     }
 
-    // TANGGAL PICKUP OTOMATIS
     public function getPickupDate(): string
     {
         return now('Asia/Jakarta')
@@ -57,47 +101,52 @@ class MengantarService
             ->toDateString();
     }
 
-    // CEK ONGKIR
-    public function checkShippingFee(array $params): Response
-    {
-        return $this->client()->get('order/estimate', $params);
-    }
-
-    // BUAT PESANAN
     public function createOrder(array $payload): Response
     {
         return $this->client()->post('order', $payload);
     }
 
-    // AMBIL PESANAN
     public function getOrders(array $params = []): Response
     {
         return $this->client()->get('order', $params);
     }
 
-    // CETAK LABEL
     public function printLabel(array $payload): Response
     {
         return $this->client()->post('label-generation', $payload);
     }
 
-    // TAMBAH ALAMAT PENGIRIM
+    public function getLabelStatus(string $labelGenerationId): Response
+    {
+        return $this->client()->get("label-generation/{$labelGenerationId}");
+    }
+
     public function addAddress(array $payload): Response
     {
         return $this->client()->post('address', $payload);
     }
 
-    // TAMBAH JADWAL PICKUP
+    public function updateAddress(string $id, array $payload): Response
+    {
+        return $this->client()->put("address/{$id}", $payload);
+    }
+
+    public function deleteAddress(string $id): Response
+    {
+        return $this->client()->delete('address', [
+            'id' => $id,
+        ]);
+    }
+
     public function addPickupTime(array $payload): Response
     {
         return $this->client()->post('time', $payload);
     }
 
-    // PAYLOAD PICKUP OTOMATIS
     public function getPickupPayload(): array
     {
         return [
-            'address_id' => config('services.mengantar.address_id'),
+            'address_id' => $this->getConfiguredAddressId(),
             'date' => now('Asia/Jakarta')
                 ->addDays(config('services.mengantar.pickup_days', 2))
                 ->format('m-d-Y'),
@@ -105,7 +154,6 @@ class MengantarService
         ];
     }
 
-    // AMBIL ATAU BUAT JADWAL PICKUP
     public function getOrCreatePickupTime(): string
     {
         $payload = $this->getPickupPayload();
@@ -126,7 +174,11 @@ class MengantarService
 
             $alamat = $addresses->json('data', []);
 
-            if (count($alamat) !== 1 || data_get($alamat, '0._id') !== $payload['address_id']) {
+            $configuredAddressExists = collect($alamat)->contains(
+                fn ($address) => data_get($address, '_id') === $payload['address_id']
+            );
+
+            if (!$configuredAddressExists) {
                 throw new \RuntimeException('Alamat pickup tidak dapat dipastikan.');
             }
 
