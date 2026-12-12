@@ -215,46 +215,42 @@ class PesananKirimController extends Controller
                     continue;
                 }
 
-                $marketplacePesanan = Toko::where('id_toko', $pesanan->id_toko)
-                    ->value('marketplace');
+                $marketplacePesanan = strtolower(trim((string) Toko::where(
+                    'id_toko',
+                    $pesanan->id_toko
+                )->value('marketplace')));
+                $text = strtolower(trim($item['notes'] ?? ''));
+                $jumlahPencairan = Pencairan::where('no_pesanan', $noPesanan)->count();
+                $isPenyesuaianShopee =
+                    $marketplacePesanan === 'shopee' &&
+                    $pesanan->status !== 'kirim' &&
+                    $text === 'penyesuaian afiliate' &&
+                    $jumlahPencairan < 2;
 
-                if (strtolower(trim((string) $marketplacePesanan)) === 'tiktok' &&
-                    Pencairan::where('no_pesanan', $noPesanan)->exists()) {
+                if (
+                    ! $isPenyesuaianShopee &&
+                    ($pesanan->status !== 'kirim' || $jumlahPencairan > 0)
+                ) {
                     $skipped++;
                     continue;
                 }
 
-                $text = strtolower(trim($item['notes'] ?? ''));
-                if ($pesanan->status !== 'kirim') {
-                    if ($pesanan->status !== 'selesai' ||
-                        strtolower(trim($text ?? '')) !== 'penyesuaian afiliate'
-                    ) {
-                        $skipped++;
-                        continue;
-                    }
+                $pencairanBaru = (float) ($item['pencairan'] ?? 0);
+                if ($isPenyesuaianShopee) {
+                    $pesanan->pencairan = (float) ($pesanan->pencairan ?? 0) + $pencairanBaru;
+                } else {
+                    $pesanan->pencairan = $pencairanBaru;
                 }
+                $pesanan->notes = $text;
+                $pesanan->status = 'selesai';
+                $pesanan->save();
 
-                $jumlahPencairan = Pencairan::where('no_pesanan', $noPesanan)->count();
-                if ($jumlahPencairan < 2) {
-                    $pencairanBaru = (float) ($item['pencairan'] ?? 0);
-                    if ($pesanan->status === 'selesai' && strtolower(trim($text ?? '')) === 'penyesuaian afiliate') {
-                        $pencairanLama = (float) ($pesanan->pencairan ?? 0);
-                        $pesanan->pencairan = $pencairanLama + $pencairanBaru;
-                    } else {
-                        $pesanan->pencairan = $pencairanBaru;
-                    }
-
-                    $pesanan->notes = $text;
-                    $pesanan->status = 'selesai';
-                    $pesanan->save();
-
-                    Pencairan::create([
-                        'no_pesanan' => $noPesanan,
-                        'nominal' => $pencairanBaru,
-                        'tanggal' => $item['tanggal'],
-                        'user_id' => Auth::id(),
-                    ]);
-                }
+                Pencairan::create([
+                    'no_pesanan' => $noPesanan,
+                    'nominal' => $pencairanBaru,
+                    'tanggal' => $item['tanggal'],
+                    'user_id' => Auth::id(),
+                ]);
 
                 $updated++;
             }
