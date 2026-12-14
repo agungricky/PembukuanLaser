@@ -33,6 +33,7 @@ class Pesanan extends Model
         'nama_pembeli',
         'username',
         'kurir',
+        'barang_berbahaya',
         'status',
         'status_cek',
 
@@ -60,6 +61,7 @@ class Pesanan extends Model
         'resi_print_count' => 'integer',
         'batas_kirim_at' => 'datetime',
         'status_cek' => 'boolean',
+        'barang_berbahaya' => 'boolean',
         'total_hpp' => 'decimal:2',
         'total_harga' => 'decimal:2',
         'total_admin' => 'decimal:2',

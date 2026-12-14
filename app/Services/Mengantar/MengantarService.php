@@ -6,11 +6,10 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
 
 class MengantarService
 {
-    protected function client(): PendingRequest
+    protected function klien(): PendingRequest
     {
         $url = config('services.mengantar.base_url');
         $key = config('services.mengantar.api_key');
@@ -30,188 +29,165 @@ class MengantarService
             ->timeout(30);
     }
 
-    public function searchAddress(array $params): Response
+    public function cariAlamat(array $params): Response
     {
-        return $this->client()->get('address/search', $params);
+        return $this->klien()->get('address/search', $params);
     }
 
-    public function checkShippingFee(array $params): Response
+    public function cekOngkosKirim(array $params): Response
     {
-        return $this->client()->get('order/estimate', $params);
+        return $this->klien()->get('order/estimate', $params);
     }
 
-    public function getAddresses(): Response
+    public function ambilAlamat(): Response
     {
-        return $this->client()->get('address');
+        return $this->klien()->get('address');
     }
 
-    public function getConfiguredAddressId(): ?string
+    public function ambilIdAlamatTerkonfigurasi(): ?string
     {
-        if (Cache::has('mengantar:address_id')) {
-            return Cache::get('mengantar:address_id') ?: null;
-        }
-
-        return config('services.mengantar.address_id') ?: null;
+        return data_get($this->ambilAlamatTerkonfigurasi(), '_id');
     }
 
-    public function getConfiguredAddress(): ?array
+    public function ambilIdWilayahAsal(): ?string
     {
-        $addressId = $this->getConfiguredAddressId();
+        return data_get($this->ambilAlamatTerkonfigurasi(), 'PICKUP_AUTOFILL');
+    }
 
-        if (blank($addressId)) {
-            return null;
-        }
-
-        $response = $this->getAddresses();
-
+    public function ambilAlamatTerkonfigurasi(): ?array
+    {
+        $response = $this->ambilAlamat();
         if (!$response->successful() || !$response->json('success')) {
             return null;
         }
 
-        return collect($response->json('data', []))->first(
-            fn ($address) => data_get($address, '_id') === $addressId
-        );
+        return collect($response->json('data', []))->first();
     }
 
-    public function setConfiguredAddressId(string $addressId): void
+    public function ambilWaktuPenjemputan(): Response
     {
-        Cache::forever('mengantar:address_id', $addressId);
-        config(['services.mengantar.address_id' => $addressId]);
+        return $this->klien()->get('time');
     }
 
-    public function clearConfiguredAddressId(?string $addressId = null): void
+    public function ambilDaftarJadwalPenjemputan(): array
     {
-        if ($addressId === null || $addressId === $this->getConfiguredAddressId()) {
-            // Simpan penanda kosong agar fallback ke MENGANTAR_ADDRESS_ID tidak
-            // menghidupkan kembali alamat yang baru saja dihapus pada request berikutnya.
-            Cache::forever('mengantar:address_id', '');
-            config(['services.mengantar.address_id' => null]);
+        $response = $this->ambilWaktuPenjemputan()->throw();
+
+        if (!$response->json('success')) {
+            throw new \RuntimeException('Gagal mengambil jadwal pickup dari Mengantar.');
         }
+
+        return collect($response->json('data', []))
+            ->map(function ($jadwal) {
+                $tanggal = $this->ubahTanggalJadwal($jadwal['date'] ?? null);
+
+                return [
+                    'id' => data_get($jadwal, '_id'),
+                    'date' => $tanggal,
+                    'time' => data_get($jadwal, 'time'),
+                ];
+            })
+            ->filter(fn ($jadwal) => filled($jadwal['id']) && filled($jadwal['date']) && filled($jadwal['time']))
+            ->sortBy(fn ($jadwal) => $jadwal['date'] . ' ' . $jadwal['time'])
+            ->values()
+            ->all();
     }
 
-    public function getPickupTimes(): Response
+    public function ambilTanggalPenjemputan(): ?string
     {
-        return $this->client()->get('time');
+        return data_get($this->ambilDaftarJadwalPenjemputan(), '0.date');
     }
 
-    public function getPickupDate(): string
+    public function buatPesanan(array $payload): Response
     {
-        return now('Asia/Jakarta')
-            ->addDays(config('services.mengantar.pickup_days', 2))
-            ->toDateString();
+        return $this->klien()->post('order', $payload);
     }
 
-    public function createOrder(array $payload): Response
+    public function ambilPesanan(array $params = []): Response
     {
-        return $this->client()->post('order', $payload);
+        return $this->klien()->get('order', $params);
     }
 
-    public function getOrders(array $params = []): Response
+    public function cetakLabel(array $payload): Response
     {
-        return $this->client()->get('order', $params);
+        return $this->klien()->post('label-generation', $payload);
     }
 
-    public function printLabel(array $payload): Response
+    public function ambilStatusLabel(string $labelGenerationId): Response
     {
-        return $this->client()->post('label-generation', $payload);
+        return $this->klien()->get("label-generation/{$labelGenerationId}");
     }
 
-    public function getLabelStatus(string $labelGenerationId): Response
+    public function tambahAlamat(array $payload): Response
     {
-        return $this->client()->get("label-generation/{$labelGenerationId}");
+        return $this->klien()->post('address', $payload);
     }
 
-    public function addAddress(array $payload): Response
+    public function perbaruiAlamat(string $id, array $payload): Response
     {
-        return $this->client()->post('address', $payload);
+        return $this->klien()->put("address/{$id}", $payload);
     }
 
-    public function updateAddress(string $id, array $payload): Response
+    public function hapusAlamat(string $id): Response
     {
-        return $this->client()->put("address/{$id}", $payload);
-    }
-
-    public function deleteAddress(string $id): Response
-    {
-        return $this->client()->delete('address', [
+        return $this->klien()->delete('address', [
             'id' => $id,
         ]);
     }
 
-    public function addPickupTime(array $payload): Response
+    public function tambahWaktuPenjemputan(array $payload): Response
     {
-        return $this->client()->post('time', $payload);
+        return $this->klien()->post('time', $payload);
     }
 
-    public function getPickupPayload(): array
+    public function ambilAtauBuatWaktuPenjemputan(int $jarakHari = 2, string $waktu = '19:00'): string
     {
-        return [
-            'address_id' => $this->getConfiguredAddressId(),
-            'date' => now('Asia/Jakarta')
-                ->addDays(config('services.mengantar.pickup_days', 2))
-                ->format('m-d-Y'),
-            'time' => config('services.mengantar.pickup_time', '15:00'),
-        ];
-    }
-
-    public function getOrCreatePickupTime(): string
-    {
-        $payload = $this->getPickupPayload();
-
-        if (empty($payload['address_id'])) {
-            throw new \RuntimeException('Alamat pengirim belum dikonfigurasi.');
+        $addressId = $this->ambilIdAlamatTerkonfigurasi();
+        if (blank($addressId)) {
+            throw new \RuntimeException('Belum ada alamat pengirim pada akun Mengantar.');
         }
 
-        $lockKey = 'mengantar:pickup:' . md5(json_encode($payload));
+        $tanggal = now('Asia/Jakarta')
+            ->addDays($jarakHari)
+            ->format('m-d-Y');
 
-        return Cache::lock($lockKey, 150)->block(10, function () use ($payload) {
-            // VALIDASI ALAMAT PENGIRIM
-            $addresses = $this->getAddresses()->throw();
+        $tanggalTerformat = Carbon::createFromFormat('m-d-Y', $tanggal, 'Asia/Jakarta')
+            ->toDateString();
 
-            if (!$addresses->json('success')) {
-                throw new \RuntimeException('Gagal mengambil alamat pengirim.');
-            }
+        $jadwal = collect($this->ambilDaftarJadwalPenjemputan())
+            ->first(fn ($item) => $item['date'] === $tanggalTerformat && $item['time'] === $waktu);
 
-            $alamat = $addresses->json('data', []);
+        if (filled($jadwal['id'] ?? null)) {
+            return $jadwal['id'];
+        }
 
-            $configuredAddressExists = collect($alamat)->contains(
-                fn ($address) => data_get($address, '_id') === $payload['address_id']
-            );
+        $response = $this->tambahWaktuPenjemputan([
+            'address_id' => $addressId,
+            'date' => $tanggal,
+            'time' => $waktu,
+        ])->throw();
 
-            if (!$configuredAddressExists) {
-                throw new \RuntimeException('Alamat pickup tidak dapat dipastikan.');
-            }
+        if (!$response->json('success') || blank($response->json('data._id'))) {
+            throw new \RuntimeException('Gagal membuat jadwal pickup di Mengantar.');
+        }
 
-            // AMBIL DAFTAR JADWAL PICKUP
-            $response = $this->getPickupTimes()->throw();
-            $data = $response->json('data');
+        return $response->json('data._id');
+    }
 
-            if (!$response->json('success') || !is_array($data)) {
-                throw new \RuntimeException('Gagal mengambil jadwal pickup.');
-            }
+    private function ubahTanggalJadwal(mixed $tanggal): ?string
+    {
+        if (is_numeric($tanggal)) {
+            return Carbon::createFromTimestampMs((int) $tanggal, 'UTC')->toDateString();
+        }
 
-            // CARI JADWAL BERDASARKAN TANGGAL DAN JAM
-            $pickup = collect($data)->first(function ($item) use ($payload) {
-                $tanggal = Carbon::createFromTimestampMs($item['date'], 'UTC')->format('m-d-Y');
+        if (blank($tanggal)) {
+            return null;
+        }
 
-                return $tanggal === $payload['date']
-                    && $item['time'] === $payload['time'];
-            });
-
-            // GUNAKAN JADWAL LAMA
-            if (!empty($pickup['_id'])) {
-                return $pickup['_id'];
-            }
-
-            // BUAT JADWAL BARU
-            $response = $this->addPickupTime($payload)->throw();
-            $timeId = $response->json('data._id');
-
-            if (!$response->json('success') || !$timeId) {
-                throw new \RuntimeException('Gagal membuat jadwal pickup.');
-            }
-
-            return $timeId;
-        });
+        try {
+            return Carbon::parse($tanggal, 'Asia/Jakarta')->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

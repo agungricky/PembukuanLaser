@@ -129,7 +129,7 @@ Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
     });
 
     Route::group([
-        'middleware' => ['role:cs,packing'],
+        'middleware' => ['role:cs,packing,pegawai'],
         'docs_key' => 'mengantar',
         'docs_title' => 'API Mengantar',
         'prefix' => 'mengantar',

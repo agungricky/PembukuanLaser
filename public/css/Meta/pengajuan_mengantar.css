@@ -174,17 +174,22 @@
 .order-card.is-verified .order-fields {
     position: relative;
     z-index: 1;
-    opacity: 0.62;
 }
 
 .order-card.is-verified .order-fields::after {
-    content: "";
-    position: absolute;
-    z-index: 2;
-    inset: 0;
-    border-radius: 10px;
-    background: rgba(255, 255, 255, 0.38);
-    pointer-events: none;
+    display: none;
+}
+
+.order-card.is-verified .order-fields .form-control,
+.order-card.is-verified .order-fields .form-select,
+.order-card.is-verified .order-fields .payment-option,
+.order-card.is-verified .order-fields .courier-service-panel {
+    opacity: 0.62;
+}
+
+.order-card.is-verified .order-fields .courier-option,
+.order-card.is-verified .order-fields .courier-service-option {
+    opacity: 1;
 }
 
 .order-card.is-verified .verification-control {
@@ -247,6 +252,135 @@
     color: #7a8798;
     font-size: 0.74rem;
     line-height: 1.3;
+}
+
+.address-region-field .form-control {
+    min-height: 36px;
+    border-color: #dfe5ee;
+    background: #fff;
+}
+
+.address-region-field .form-control:focus {
+    border-color: #86a8e7;
+    box-shadow: 0 0 0 0.15rem rgba(13, 110, 253, 0.1);
+}
+
+.address-region-break {
+    height: 0;
+    margin-top: -0.65rem;
+}
+
+.shipping-breakdown {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    color: #526174;
+    font-size: 0.8rem;
+}
+
+.shipping-breakdown-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.shipping-breakdown-total {
+    margin-top: 0.2rem;
+    padding-top: 0.7rem;
+    border-top: 1px dashed #d9e0ea;
+    color: #26364a;
+    font-size: 0.86rem;
+    font-weight: 700;
+}
+
+.shipping-saving-message {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    margin-top: 0.8rem;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #b7e4c7;
+    border-radius: 0.65rem;
+    background: #effaf2;
+    color: #198754;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.shipping-saving-message.d-none {
+    display: none;
+}
+
+.shipping-saving-message strong {
+    font-weight: 800;
+}
+
+.dangerous-goods-option {
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+    min-height: 60px;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid #f2c6c6;
+    border-radius: 10px;
+    background: #fff8f8;
+    color: #842029;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dangerous-goods-option:hover {
+    border-color: #dc3545;
+    background: #fff1f1;
+}
+
+.dangerous-goods-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    border-radius: 9px;
+    background: #dc3545;
+    color: #fff;
+    font-size: 1.05rem;
+}
+
+.dangerous-goods-check {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+}
+
+.dangerous-goods-check .form-check-input {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin: 0;
+    flex: 0 0 1.35rem;
+    border-color: #c87575;
+    cursor: pointer;
+}
+
+.dangerous-goods-check .form-check-input:checked {
+    background-color: #dc3545;
+    border-color: #dc3545;
+}
+
+.dangerous-goods-check .form-check-label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    font-size: 0.92rem;
+    line-height: 1.25;
+}
+
+.dangerous-goods-check .form-check-label small {
+    color: #a25b61;
+    font-size: 0.76rem;
 }
 
 .summary-icon {
@@ -353,4 +487,146 @@
 
 .summary-list strong {
     text-align: right;
+}
+
+/* Ekspedisi Pingiriman */
+.payment-option {
+    position: relative;
+    border: 1px solid #dee2e6;
+    border-radius: 7px;
+    background: #fff;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 500;
+    transition: all 0.15s ease;
+}
+
+.payment-option:hover {
+    background: #f8faff;
+    border-color: #5266bd;
+    color: #5266bd;
+}
+
+.btn-check:checked + .payment-option {
+    background: #f3f5ff;
+    border-color: #5266bd;
+    color: #5266bd;
+}
+
+.btn-check:checked + .payment-option::after {
+    content: "\2713";
+    position: absolute;
+    top: -6px;
+    right: 12px;
+    width: 15px;
+    height: 15px;
+    line-height: 15px;
+    border-radius: 50%;
+    background: #4caf80;
+    color: #fff;
+    font-size: 10px;
+    text-align: center;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.shipping-estimate {
+    background-color: #f5f7fa !important;
+    border: 1px solid #edf0f4;
+}
+
+/* Pilihan Ekspedisi dan Layanan */
+.courier-option,
+.courier-service-option {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px 15px;
+    border: 1px solid #d1d5db;
+    border-radius: 7px;
+    background: #fff;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.15s ease;
+    cursor: pointer;
+}
+
+.courier-option:hover,
+.courier-service-option:hover {
+    border-color: #4054b2;
+    color: #4054b2;
+    background: #f8f9ff;
+}
+
+.courier-option.active,
+.courier-service-option.active {
+    border-color: #4054b2;
+    color: #4054b2;
+    background: #f3f5ff;
+}
+
+.courier-option.active::after {
+    content: "\2713";
+    position: absolute;
+    top: -6px;
+    right: 10px;
+    width: 15px;
+    height: 15px;
+    line-height: 15px;
+    border-radius: 50%;
+    background: #4caf80;
+    color: #fff;
+    font-size: 10px;
+    text-align: center;
+    box-shadow: 0 0 0 2px #fff;
+}
+
+.courier-option:disabled,
+.courier-service-option:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.courier-service-panel {
+    background: #f3f6fb;
+}
+
+.courier-logo {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 32px;
+    max-height: 18px;
+    image-rendering: auto;
+    filter: none;
+    object-fit: contain;
+    object-position: center;
+    flex: 0 0 auto;
+}
+
+/* Logo Ekspedisi */
+.courier-option {
+    min-height: 38px;
+    gap: 8px;
+    padding: 8px 14px;
+}
+
+.courier-service-option {
+    min-height: 38px;
+    gap: 8px;
+}
+
+.service-radio-icon {
+    font-size: 14px;
+    color: #adb5bd;
+}
+
+.courier-service-option.active .service-radio-icon {
+    color: #4054b2;
+}
+
+.courier-service-option.active .service-radio-icon::before {
+    content: "\f518";
 }

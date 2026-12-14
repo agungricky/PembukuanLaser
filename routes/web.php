@@ -372,6 +372,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             // Create Order Mengantar
             Route::get('/mengantar/pesanan/create', 'create')->name('mengantar.create');
             Route::post('/mengantar/pesanan','store')->name('mengantar.store');
+            Route::get('/mengantar/ongkos-kirim', 'estimasiOngkosKirim')->name('mengantar.shippingEstimate');
             Route::get('/mengantar/alamat-pickup/cari', 'searchPickupAddress')->name('mengantar.pickupAddress.search');
             Route::post('/mengantar/alamat-pickup','storePickupAddress')->name('mengantar.pickupAddress.store');
             Route::put('/mengantar/alamat-pickup/{id}', 'updatePickupAddress')->name('mengantar.pickupAddress.update');

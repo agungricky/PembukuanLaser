@@ -186,7 +186,7 @@ class MengantarController extends Controller
             'keyword' => 'required|string|min:3',
         ]);
 
-        $response = $this->mengantar->searchAddress([
+        $response = $this->mengantar->cariAlamat([
             'keyword' => $request->keyword,
         ]);
 
@@ -246,7 +246,7 @@ class MengantarController extends Controller
      *
      * | Parameter | Keterangan |
      * | --- | --- |
-     * | origin_id | ID wilayah asal pengiriman berdasarkan konfigurasi sistem. |
+     * | origin_id | ID wilayah asal dari PICKUP_AUTOFILL alamat Mengantar. |
      * | courier | Menggunakan `all` untuk mengambil seluruh ekspedisi dan layanan. |
      * | API Key | Diambil dari konfigurasi Mengantar pada backend. |
      *
@@ -456,7 +456,7 @@ class MengantarController extends Controller
      *   `/api/mengantar/cari-alamat`.
      * - Jangan menggunakan kode wilayah Kemendagri atau kode pos
      *   sebagai destination_id.
-     * - `origin_id` ditentukan secara otomatis oleh backend.
+     * - `origin_id` diambil dari `PICKUP_AUTOFILL` alamat pickup Mengantar.
      * - Berat paket menggunakan satuan kilogram, bukan gram.
      * - Jika parameter weight tidak dikirim, berat default adalah 1 kg.
      * - Ongkos kirim dapat berbeda berdasarkan wilayah tujuan dan berat paket.
@@ -496,12 +496,32 @@ class MengantarController extends Controller
             'weight' => 'nullable|numeric|min:0.01',
         ]);
 
-        $response = $this->mengantar->checkShippingFee([
-            'origin_id' => config('services.mengantar.origin_id'),
-            'destination_id' => $request->destination_id,
-            'courier' => 'all',
-            'weight' => $request->input('weight', 1),
-        ]);
+        try {
+            $originId = $this->mengantar->ambilIdWilayahAsal();
+
+            if (blank($originId)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Wilayah asal pickup belum tersedia di Mengantar.',
+                ], 422);
+            }
+
+            $parameterEstimasi = [
+                'origin_id' => $originId,
+                'destination_id' => $request->destination_id,
+                'courier' => 'all',
+                'weight' => $request->input('weight', 1),
+            ];
+
+            $response = $this->mengantar->cekOngkosKirim($parameterEstimasi);
+        } catch (\Throwable $exception) {
+            report($exception);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengambil wilayah asal dari Mengantar.',
+            ], 502);
+        }
 
         return response()->json($response->json(), $response->status());
     }
@@ -561,6 +581,7 @@ class MengantarController extends Controller
      * - `PICKUP_DISTRICT` : Nama kecamatan.
      * - `PICKUP_SUBDISTRICT` : Nama desa atau kelurahan.
      * - `PICKUP_ZIP` : Kode pos pengirim.
+     * - `PICKUP_AUTOFILL` : ID wilayah asal pengiriman Mengantar.
      *
      * ### Catatan
      *
@@ -578,7 +599,7 @@ class MengantarController extends Controller
      */
     public function alamatPengirim()
     {
-        $response = $this->mengantar->getAddresses();
+        $response = $this->mengantar->ambilAlamat();
         return response()->json($response->json(), $response->status());
     }
 
@@ -655,15 +676,15 @@ class MengantarController extends Controller
      */
     public function jadwalPickup()
     {
-        $response = $this->mengantar->getPickupTimes();
+        $response = $this->mengantar->ambilWaktuPenjemputan();
         return response()->json($response->json(), $response->status());
     }
 
     /**
      * Tanggal Pickup Otomatis
      *
-     * Mendapatkan tanggal pickup secara otomatis berdasarkan
-     * konfigurasi jumlah hari pickup pada sistem.
+     * Mendapatkan tanggal dari jadwal pickup paling awal
+     * yang dikembalikan oleh API Mengantar.
      *
      * ### Header Request
      *
@@ -705,10 +726,8 @@ class MengantarController extends Controller
      *
      * ### Catatan
      *
-     * - Tanggal pickup dihitung berdasarkan tanggal saat ini.
-     * - Menggunakan zona waktu Asia/Jakarta (WIB).
-     * - Jumlah hari mengikuti konfigurasi MENGANTAR_PICKUP_DAYS.
-     * - Default pickup adalah 2 hari setelah tanggal saat ini.
+     * - Tanggal pickup diambil langsung dari response Mengantar.
+     * - Jadwal paling awal digunakan sebagai tanggal pickup.
      * - Endpoint tidak membutuhkan query parameter maupun request body.
      * - Endpoint hanya menghitung tanggal pickup secara otomatis,
      *   bukan membuat jadwal pickup pada server Mengantar.
@@ -720,7 +739,7 @@ class MengantarController extends Controller
         return response()->json([
             'success' => true,
             'data' => [
-                'date' => $this->mengantar->getPickupDate(),
+                'date' => $this->mengantar->ambilTanggalPenjemputan(),
             ],
         ]);
     }
@@ -1079,7 +1098,7 @@ class MengantarController extends Controller
             $payload['orders']
         );
 
-        $response = $this->mengantar->createOrder($payload);
+        $response = $this->mengantar->buatPesanan($payload);
 
         return response()->json($response->json(), $response->status());
     }
@@ -1119,7 +1138,7 @@ class MengantarController extends Controller
      */
     public function daftarPesanan()
     {
-        $response = $this->mengantar->getOrders();
+        $response = $this->mengantar->ambilPesanan();
         return response()->json($response->json(), $response->status());
     }
 
@@ -1257,7 +1276,7 @@ class MengantarController extends Controller
             ]);
         }
 
-        $response = $this->mengantar->printLabel($payload);
+        $response = $this->mengantar->cetakLabel($payload);
 
         return response()->json($response->json(), $response->status());
     }
@@ -1388,7 +1407,7 @@ class MengantarController extends Controller
             ['labelGenerationId' => 'required|string|size:24|regex:/^[a-fA-F0-9]+$/']
         )->validate();
 
-        $response = $this->mengantar->getLabelStatus($labelGenerationId);
+        $response = $this->mengantar->ambilStatusLabel($labelGenerationId);
 
         return response()->json(
             $response->json(),
@@ -1548,7 +1567,7 @@ class MengantarController extends Controller
             'SHIPPER_CONTACT' => 'sometimes|required|string',
             'SHIPPER_PHONE' => 'sometimes|required|string',
         ]);
-        $response = $this->mengantar->addAddress($payload);
+        $response = $this->mengantar->tambahAlamat($payload);
         return response()->json($response->json(), $response->status(), [], JSON_UNESCAPED_SLASHES);
     }
 
@@ -1752,7 +1771,7 @@ class MengantarController extends Controller
      * - Tidak perlu mengirim nama provinsi, kota, kecamatan,
      *   kelurahan, atau kode pos secara manual.
      * - Response mengembalikan data alamat setelah diperbarui.
-     * - Tidak otomatis mengubah konfigurasi origin_id internal.
+     * - Wilayah asal selalu dibaca dari `PICKUP_AUTOFILL` alamat pickup.
      * - Contoh response merupakan ilustrasi sebagian field.
      *
      * @requestMediaType application/json
@@ -1783,7 +1802,7 @@ class MengantarController extends Controller
             'SHIPPER_PHONE' => 'sometimes|required|string',
         ]);
 
-        $response = $this->mengantar->updateAddress($id, $payload);
+        $response = $this->mengantar->perbaruiAlamat($id, $payload);
         return response()->json($response->json(), $response->status(), [], JSON_UNESCAPED_SLASHES);
     }
 
@@ -1930,15 +1949,7 @@ class MengantarController extends Controller
             ['id' => 'required|string|size:24|regex:/^[a-fA-F0-9]+$/']
         )->validate();
 
-        // PROTEKSI ALAMAT DEFAULT
-        if ($id === config('services.mengantar.address_id')) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Alamat pengirim default tidak dapat dihapus.',
-            ], 422);
-        }
-
-        $response = $this->mengantar->deleteAddress($id);
+        $response = $this->mengantar->hapusAlamat($id);
         return response()->json($response->json(), $response->status(), [], JSON_UNESCAPED_SLASHES);
     }
 
@@ -2118,7 +2129,7 @@ class MengantarController extends Controller
         ]);
 
         $payload['date'] = Carbon::createFromFormat('Y-m-d', $payload['date'])->format('m-d-Y');
-        $response = $this->mengantar->addPickupTime($payload);
+        $response = $this->mengantar->tambahWaktuPenjemputan($payload);
         return response()->json($response->json(), $response->status(), [], JSON_UNESCAPED_SLASHES);
     }
 
@@ -2144,18 +2155,15 @@ class MengantarController extends Controller
      * ### Parameter Otomatis
      *
      * ```text
-     * address_id : ID alamat pengirim default
-     * date       : Tanggal pickup otomatis
-     * time       : Jam pickup default
+     * address_id : ID alamat pengirim pertama dari response Mengantar
+     * date       : Hari ini + 2 hari
+     * time       : 19:00 WIB
      * ```
      *
-     * **Sumber konfigurasi:**
+     * **Sumber alamat:**
      *
-     * ```text
-     * MENGANTAR_ADDRESS_ID
-     * MENGANTAR_PICKUP_DAYS
-     * MENGANTAR_PICKUP_TIME
-     * ```
+     * Diambil langsung dari daftar alamat pengirim pada akun Mengantar.
+     * Sistem menggunakan alamat pertama yang dikembalikan API.
      *
      * ### Contoh Request
      *
@@ -2216,26 +2224,21 @@ class MengantarController extends Controller
      *
      * Contoh penyebab:
      *
-     * - Alamat pengirim belum dikonfigurasi.
+     * - Belum ada alamat pengirim pada akun Mengantar.
      * - Gagal mengambil alamat pengirim.
      * - Alamat pickup tidak dapat dipastikan.
      * - Gagal mengambil daftar jadwal pickup.
-     * - Gagal membuat jadwal pickup baru.
-     * - Gagal mendapatkan Cache Lock.
+     * - Belum ada jadwal pickup pada akun Mengantar.
      *
      * ### Catatan
      *
      * - Endpoint menggunakan method POST.
      * - Tidak membutuhkan query parameter maupun request body.
      * - API Key Mengantar ditangani oleh backend.
-     * - Menggunakan konfigurasi alamat pengirim default.
+     * - Menggunakan alamat pertama yang dikembalikan API Mengantar.
      * - Default tanggal pickup adalah H+2.
-     * - Default jam pickup adalah 15:00 WIB.
-     * - Menggunakan zona waktu Asia/Jakarta.
-     * - Jadwal lama digunakan apabila tanggal dan jam sesuai.
-     * - Jadwal baru dibuat jika jadwal sebelumnya tidak tersedia.
-     * - Menggunakan Cache Lock untuk mencegah duplikasi
-     *   akibat pemanggilan method secara bersamaan.
+     * - Default jam pickup adalah 19:00 WIB.
+     * - Jika jadwal belum tersedia, sistem membuatnya melalui API Mengantar.
      * - Saat ini hanya mendukung kondisi satu alamat pengirim
      *   terdaftar pada akun Mengantar.
      * - Tidak langsung membuat pesanan pengiriman.
@@ -2245,7 +2248,7 @@ class MengantarController extends Controller
      */
     public function ambilAtauBuatJadwalPickup()
     {
-        $timeId = $this->mengantar->getOrCreatePickupTime();
+        $timeId = $this->mengantar->ambilAtauBuatWaktuPenjemputan();
 
         return response()->json([
             'success' => true,

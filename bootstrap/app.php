@@ -20,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ],
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->statefulApi();
+
         $middleware->alias([
             'auth.middleware' => \App\Http\Middleware\AuthMiddleware::class,
             'role' => \App\Http\Middleware\RoleOnly::class,

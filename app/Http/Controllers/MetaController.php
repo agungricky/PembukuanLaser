@@ -15,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Carbon\Carbon;
 
 
 class MetaController extends Controller
@@ -179,17 +180,43 @@ class MetaController extends Controller
 
         $pickupAddress = null;
         try {
-            $pickupAddress = $this->mengantar->getConfiguredAddress();
+            $pickupAddress = $this->mengantar->ambilAlamatTerkonfigurasi();
         } catch (\Throwable $exception) {
             Log::warning('Gagal mengambil alamat pickup Mengantar untuk halaman create.', [
                 'exception' => $exception,
             ]);
         }
 
+        $pickupSchedules = [];
+        try {
+            $pickupSchedules = $this->mengantar->ambilDaftarJadwalPenjemputan();
+        } catch (\Throwable $exception) {
+            Log::warning('Gagal mengambil jadwal pickup Mengantar untuk halaman create.', [
+                'exception' => $exception,
+            ]);
+        }
+
+        $hariIni = now('Asia/Jakarta')->startOfDay();
+        $pickupDays = 2;
+        $pickupTime = '19:00';
+        $pickupDate = $hariIni->copy()->addDays($pickupDays)->toDateString();
+
+        $jadwalAktif = $pickupSchedules[0] ?? null;
+        if ($jadwalAktif && filled($jadwalAktif['date'] ?? null) && filled($jadwalAktif['time'] ?? null)) {
+            $tanggalJadwal = Carbon::parse($jadwalAktif['date'], 'Asia/Jakarta')->startOfDay();
+
+            $pickupDays = max(0, $hariIni->diffInDays($tanggalJadwal, false));
+            $pickupTime = $jadwalAktif['time'];
+            $pickupDate = $tanggalJadwal->toDateString();
+        }
+
         return view('meta.adminLogistik.resi.create_mengantar', [
             'orders' => $orders,
             'requestedOrderNumbers' => $orderNumbers,
-            'pickupDate' => $this->mengantar->getPickupDate(),
+            'pickupDate' => $pickupDate,
+            'pickupDays' => $pickupDays,
+            'pickupTime' => $pickupTime,
+            'pickupSchedules' => $pickupSchedules,
             'pickupAddress' => $pickupAddress,
         ]);
     }
@@ -201,7 +228,7 @@ class MetaController extends Controller
         ]);
 
         try {
-            $response = $this->mengantar->searchAddress($validated);
+            $response = $this->mengantar->cariAlamat($validated);
 
             return response()->json($response->json(), $response->status());
         } catch (\Throwable $exception) {
@@ -214,20 +241,47 @@ class MetaController extends Controller
         }
     }
 
+    public function estimasiOngkosKirim(Request $request)
+    {
+        $validated = $request->validate([
+            'destination_id' => ['required', 'string', 'size:24', 'regex:/^[a-fA-F0-9]+$/'],
+            'weight' => ['required', 'numeric', 'min:0.01'],
+        ]);
+
+        try {
+            $originId = $this->mengantar->ambilIdWilayahAsal();
+
+            if (blank($originId)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Wilayah asal pickup belum tersedia di Mengantar.',
+                ], 422);
+            }
+
+            $response = $this->mengantar->cekOngkosKirim([
+                'origin_id' => $originId,
+                'destination_id' => $validated['destination_id'],
+                'courier' => 'all',
+                'weight' => $validated['weight'],
+            ]);
+
+            return response()->json($response->json(), $response->status());
+        } catch (\Throwable $exception) {
+            Log::error('Gagal menghitung ongkos kirim Mengantar.', ['exception' => $exception]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal menghitung ongkos kirim dari Mengantar.',
+            ], 502);
+        }
+    }
+
     public function storePickupAddress(Request $request)
     {
         $validated = $this->validatePickupAddress($request);
 
         try {
-            $response = $this->mengantar->addAddress($validated);
-
-            if ($response->successful() && $response->json('success') !== false) {
-                $addressId = data_get($response->json('data'), '_id');
-
-                if ($addressId) {
-                    $this->mengantar->setConfiguredAddressId($addressId);
-                }
-            }
+            $response = $this->mengantar->tambahAlamat($validated);
 
             return response()->json($response->json(), $response->status());
         } catch (\Throwable $exception) {
@@ -246,7 +300,7 @@ class MetaController extends Controller
         $validated = $this->validatePickupAddress($request);
 
         try {
-            $response = $this->mengantar->updateAddress($id, $validated);
+            $response = $this->mengantar->perbaruiAlamat($id, $validated);
 
             return response()->json($response->json(), $response->status());
         } catch (\Throwable $exception) {
@@ -267,11 +321,7 @@ class MetaController extends Controller
         $this->validatePickupAddressId($id);
 
         try {
-            $response = $this->mengantar->deleteAddress($id);
-
-            if ($response->successful() && $response->json('success') !== false) {
-                $this->mengantar->clearConfiguredAddressId($id);
-            }
+            $response = $this->mengantar->hapusAlamat($id);
 
             return response()->json($response->json(), $response->status());
         } catch (\Throwable $exception) {
@@ -319,18 +369,22 @@ class MetaController extends Controller
             'orders.*.receiver_district' => ['nullable', 'string', 'max:100'],
             'orders.*.receiver_subdistrict' => ['nullable', 'string', 'max:100'],
             'orders.*.receiver_zip' => ['nullable', 'digits:5'],
+            'orders.*.destination_id' => ['required', 'string', 'size:24', 'regex:/^[a-fA-F0-9]+$/'],
             'orders.*.courier' => ['required', 'string', 'max:50'],
             'orders.*.service' => ['nullable', 'string', 'max:100'],
             'orders.*.package_type' => ['required', 'in:parcel,document,other'],
             'orders.*.goods_name' => ['required', 'string', 'max:255'],
             'orders.*.quantity' => ['required', 'integer', 'min:1', 'max:9999'],
-            'orders.*.weight' => ['required', 'numeric', 'min:1', 'max:100000'],
+            'orders.*.weight' => ['required', 'numeric', 'min:1', 'max:1000'],
             'orders.*.goods_value' => ['nullable', 'numeric', 'min:0'],
             'orders.*.cod_value' => ['nullable', 'numeric', 'min:0'],
             'orders.*.payment_type' => ['required', 'in:cod,non_cod'],
             'orders.*.delivery_instruction' => ['nullable', 'string', 'max:500'],
             'orders.*.dangerous_goods' => ['nullable', 'boolean'],
             'orders.*.verified' => ['nullable', 'boolean'],
+            'pickup_days' => ['required', 'integer', 'min:0', 'max:30'],
+            'pickup_time' => ['required', 'in:09:00,10:00,11:00,12:00,13:00,14:00,15:00,16:00,17:00,18:00,19:00,20:00'],
+            'pickup_volume' => ['required', 'in:volumeMotor,volumeMobil,volumeTruck'],
         ]);
 
         $numbers = collect($validated['orders'])
@@ -356,13 +410,21 @@ class MetaController extends Controller
         }
 
         try {
-            $pickupTimeId = $this->mengantar->getOrCreatePickupTime();
+            $pickupTimeId = $this->mengantar->ambilAtauBuatWaktuPenjemputan(
+                (int) $validated['pickup_days'],
+                $validated['pickup_time']
+            );
+            $pickupAddressId = $this->mengantar->ambilIdAlamatTerkonfigurasi();
+
+            if (blank($pickupAddressId)) {
+                throw new \RuntimeException('Alamat pickup belum tersedia di Mengantar.');
+            }
         } catch (\Throwable $exception) {
             Log::error('Gagal menyiapkan pickup Mengantar.', ['exception' => $exception]);
 
             return back()
                 ->withInput()
-                ->with('error', 'Jadwal pickup Mengantar belum siap. Periksa konfigurasi dan koneksi Mengantar.');
+                ->with('error', 'Jadwal pickup Mengantar belum tersedia. Periksa jadwal dan koneksi Mengantar.');
         }
 
         $successes = [];
@@ -375,9 +437,22 @@ class MetaController extends Controller
                 continue;
             }
 
+            $barangBerbahaya = filter_var($input['dangerous_goods'] ?? false, FILTER_VALIDATE_BOOLEAN);
+
+            if ($barangBerbahaya && !in_array($input['courier'], ['SiCepat', 'iDexpress'], true)) {
+                $failures[] = "{$order->no_pesanan}: barang berbahaya hanya dapat menggunakan SiCepat atau ID Express full darat.";
+                continue;
+            }
+
             try {
-                $response = $this->mengantar->createOrder(
-                    $this->makePayload($order, $input, $pickupTimeId)
+                $response = $this->mengantar->buatPesanan(
+                    $this->makePayload(
+                        $order,
+                        $input,
+                        $pickupTimeId,
+                        $validated['pickup_volume'],
+                        $pickupAddressId
+                    )
                 );
 
                 $responseData = $response->json('data', []);
@@ -387,10 +462,17 @@ class MetaController extends Controller
                 }
 
                 $trackingNumber = $this->trackingNumber($responseData);
+                if ($order->customer_address) {
+                    $order->customer_address->forceFill([
+                        'id_alamat_mengantar' => $input['destination_id'],
+                    ])->save();
+                }
+
                 $order->forceFill([
                     'pengajuan_resi_meta' => true,
                     'no_resi' => $trackingNumber ?: $order->no_resi,
                     'kurir' => $input['courier'],
+                    'barang_berbahaya' => $barangBerbahaya,
                 ])->save();
 
                 $successes[] = $order->no_pesanan;
@@ -414,37 +496,50 @@ class MetaController extends Controller
             ->with('mengantar_failures', $failures);
     }
 
-    private function makePayload(Pesanan $order, array $input, string $pickupTimeId): array
+    private function makePayload(
+        Pesanan $order,
+        array $input,
+        string $pickupTimeId,
+        string $pickupVolume,
+        string $pickupAddressId
+    ): array
     {
-        $address = $order->customer_address;
+        $weightKg = max((float) $input['weight'], 1);
 
-        return array_filter([
-            'reference_id' => $order->no_pesanan,
-            'origin_id' => config('services.mengantar.origin_id'),
-            'pickup_time_id' => $pickupTimeId,
-            'pickup_volume' => config('services.mengantar.pickup_volume', 'volumeMotor'),
-            'courier' => $input['courier'],
-            'service' => $input['service'] ?? null,
-            'receiver_name' => $input['receiver_name'],
-            'receiver_phone' => $input['receiver_phone'],
-            'receiver_address' => $input['receiver_address'],
-            'receiver_province' => $input['receiver_province'] ?? $address?->provinsi,
-            'receiver_city' => $input['receiver_city'] ?? $address?->kabupaten_kota,
-            'receiver_district' => $input['receiver_district'] ?? $address?->kecamatan,
-            'receiver_subdistrict' => $input['receiver_subdistrict'] ?? $address?->desa,
-            'receiver_zip' => $input['receiver_zip'] ?? null,
-            'package_type' => $input['package_type'],
-            'goods_name' => $input['goods_name'],
+        $orderData = [
+            'customerName' => $input['receiver_name'],
+            'customerAddress' => $input['receiver_address'],
+            'customerAddressDataId' => $input['destination_id'],
+            'customerPhone' => $input['receiver_phone'],
+            'parcelContent' => $input['goods_name'],
+            'weight' => $weightKg,
             'quantity' => (int) $input['quantity'],
-            'weight' => (int) $input['weight'],
-            'goods_value' => (float) ($input['goods_value'] ?? $order->total_harga ?? 0),
-            'cod_value' => $input['payment_type'] === 'cod'
-                ? (float) ($input['cod_value'] ?? $order->total_harga ?? 0)
-                : 0,
-            'payment_type' => strtoupper($input['payment_type']),
-            'delivery_instruction' => $input['delivery_instruction'] ?? null,
-            'dangerous_goods' => (bool) ($input['dangerous_goods'] ?? false),
-        ], fn ($value) => $value !== null && $value !== '');
+        ];
+
+        if (filter_var($input['dangerous_goods'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $orderData['DG'] = 'yes';
+        }
+
+        if ($input['payment_type'] === 'cod') {
+            $orderData['COD'] = (float) ($input['cod_value'] ?? $order->total_harga ?? 0);
+        } else {
+            $orderData['goodsValue'] = (float) ($input['goods_value'] ?? $order->total_harga ?? 0);
+        }
+
+        $kodeKurirMengantar = $input['courier'] === 'SAP'
+            ? 'Sap'
+            : $input['courier'];
+
+        return [
+            'courier' => $kodeKurirMengantar,
+            'pickup' => [
+                'type' => 'scheduledPickup',
+                'address_id' => $pickupAddressId,
+                'time_id' => $pickupTimeId,
+                'volume' => $pickupVolume,
+            ],
+            'orders' => [$orderData],
+        ];
     }
 
     private function trackingNumber(mixed $data): ?string
@@ -453,7 +548,18 @@ class MetaController extends Controller
             return null;
         }
 
-        foreach (['tracking_number', 'awb', 'waybill', 'resi', 'no_resi', 'tracking'] as $key) {
+        if (array_is_list($data)) {
+            foreach ($data as $item) {
+                $trackingNumber = $this->trackingNumber($item);
+                if (filled($trackingNumber)) {
+                    return $trackingNumber;
+                }
+            }
+
+            return null;
+        }
+
+        foreach (['tracking_number', 'awb', 'waybill', 'resi', 'no_resi', 'tracking', 'cnote_no'] as $key) {
             if (filled($data[$key] ?? null)) {
                 return (string) $data[$key];
             }
