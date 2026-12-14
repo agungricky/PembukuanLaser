@@ -840,7 +840,7 @@
             });
 
             if (!form.length) return;
-
+            // Perbarui ringkasan (berat dan jumlah item tanpa reload)
             function perbaruiRingkasan() {
                 var activeCards = $('.order-card').not('.is-removed');
                 var items = 0;
@@ -858,29 +858,40 @@
                 $('#submitMengantar').prop('disabled', activeCards.length === 0);
             }
 
-            function aturKolomCod(card) {
-                var isCod = card.find('.payment-radio:checked').val() === 'cod';
-                var wrapper = card.find('.cod-value-wrap');
-                wrapper.toggleClass('opacity-50', !isCod);
-                if (!card.hasClass('is-verified')) {
-                    card.find('.cod-value').prop('disabled', !isCod);
+            // Menagtur tampilan Field jenis pembayaran
+            function kolompembayaran(card) {
+                var $card = $(card);
+                var isCod = $card.find('.payment-radio:checked').val() === 'cod';
+
+                $card.find('.cod-value-wrap').toggleClass('opacity-50', !isCod);
+
+                if (!$card.hasClass('is-verified')) {
+                    $card.find('.cod-value').prop('disabled', !isCod);
                 }
             }
 
             function aturStatusVerifikasi(card, isVerified) {
-                card.toggleClass('is-verified', isVerified);
-                card.find('.order-fields :input').prop('disabled', isVerified);
-                card.find('.verification-title').text(isVerified ?
-                    'Pesanan sudah diverifikasi' :
-                    'Tandai sudah diverifikasi');
-                card.find('.verification-description').text(isVerified ?
-                    'Field terkunci dan siap diproses.' :
-                    'Pastikan seluruh data pesanan sudah sesuai.');
-                card.find('.verification-status').text(isVerified ?
-                    'Terverifikasi' :
-                    'Belum diverifikasi');
+                var $card = $(card);
+                isVerified = !!isVerified;
+
+                $card.toggleClass('is-verified', isVerified);
+                $card.find('.order-fields :input').prop('disabled', isVerified);
+
+                $card.find('.verification-title').text(
+                    isVerified ? 'Pesanan sudah diverifikasi' : 'Tandai sudah diverifikasi'
+                );
+
+                $card.find('.verification-description').text(
+                    isVerified ? 'Field terkunci dan siap diproses.' :
+                    'Pastikan seluruh data pesanan sudah sesuai.'
+                );
+
+                $card.find('.verification-status').text(
+                    isVerified ? 'Terverifikasi' : 'Belum diverifikasi'
+                );
+
                 if (!isVerified) {
-                    aturKolomCod(card);
+                    kolompembayaran($card);
                 }
             }
 
@@ -898,14 +909,14 @@
 
             $('.order-card').each(function() {
                 var card = $(this);
-                aturKolomCod(card);
+                kolompembayaran(card);
                 aturStatusVerifikasi(card, card.find('.verified-checkbox').is(':checked'));
             });
             perbaruiStatusVerifikasiSemua();
 
             form.on('change input', 'input[name$="[quantity]"], input[name$="[weight]"]', perbaruiRingkasan);
             form.on('change', '.payment-radio', function() {
-                aturKolomCod($(this).closest('.order-card'));
+                kolompembayaran($(this).closest('.order-card'));
             });
             form.on('change', '.verified-checkbox', function() {
                 aturStatusVerifikasi($(this).closest('.order-card'), this.checked);
