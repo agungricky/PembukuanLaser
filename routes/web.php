@@ -371,6 +371,7 @@ Route::get('/cek-template-editor', function () {
     ];
 });
 
+
 Route::redirect('/', '/login');
 // Jadwal Upload TikTok IZA
 Route::get('/jadwal-iza', function () {
