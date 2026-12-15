@@ -103,35 +103,45 @@ class PesananService
             }
         });
 
-        $pesanan->bukti_pembayaran->each(function ($bayar) {
-            if (!empty($bayar->bukti_bayar)) {
-                $bayar->bukti_bayar = URL::signedRoute(
-                    'file',
-                    [
-                        'path' => $bayar->bukti_bayar,
-                    ]
-                );
-            }
-        });
+        // Relasi bukti_pembayaran adalah hasOne, sehingga bisa null pada
+        // pesanan yang belum memiliki data pembayaran. Jangan panggil each()
+        // pada relasi yang tidak ada.
+        if ($pesanan->bukti_pembayaran && !empty($pesanan->bukti_pembayaran->bukti_bayar)) {
+            $pesanan->bukti_pembayaran->bukti_bayar = URL::signedRoute(
+                'file',
+                [
+                    'path' => $pesanan->bukti_pembayaran->bukti_bayar,
+                ]
+            );
+        }
 
         $userAdress = $pesanan->customer_address;
 
         $adress = null;
-        if (!empty($userAdress?->desa)) {
-            $adress = $this->wilayahIndo->alamatLengkap(
-                $userAdress->desa
-            );
+        $desaValue = $userAdress?->getRawOriginal('desa');
+        if (is_string($desaValue) && preg_match('/^\d{2}\.\d{2}\.\d{2}\.\d{4}$/', $desaValue)) {
+            try {
+                $adress = $this->wilayahIndo->alamatLengkap($desaValue);
+            } catch (\Throwable) {
+                // Rincian tetap dapat dibuka jika data wilayah lama tidak
+                // dapat dicari. Nilai mentah dari alamat dipakai sebagai fallback.
+            }
         }
+
+        $rawProvinsi = $userAdress?->getRawOriginal('provinsi');
+        $rawKabupatenKota = $userAdress?->getRawOriginal('kabupaten_kota');
+        $rawKecamatan = $userAdress?->getRawOriginal('kecamatan');
+        $rawDesa = $userAdress?->getRawOriginal('desa');
 
         return (object) [
             'informasiPembeli' => [
                 'namaPembeli' => $pesanan->nama_pembeli,
                 'phone' => $userAdress?->phone,
                 'address' => (object) [
-                    'provinsi' => $adress?->provinsi?->name,
-                    'kabupatenKota' => $adress?->kabupaten_kota?->name,
-                    'kecamatan' => $adress?->kecamatan?->name,
-                    'desa' => $adress?->desa?->name,
+                    'provinsi' => $adress?->provinsi?->name ?? $rawProvinsi,
+                    'kabupatenKota' => $adress?->kabupaten_kota?->name ?? $rawKabupatenKota,
+                    'kecamatan' => $adress?->kecamatan?->name ?? $rawKecamatan,
+                    'desa' => $adress?->desa?->name ?? $rawDesa,
                     'alamatLengkap' => $userAdress?->alamat_lengkap,
                     'kodePos' => $adress?->kode_pos,
                 ]
@@ -232,11 +242,13 @@ class PesananService
             });
 
         // 04. PEMBAYARAN
-        $data->pembayaran = collect($data->pembayaran)
+        $data->pembayaran = $data->pembayaran
+            ? collect([$data->pembayaran])
             ->map(function ($item) {
                 $item->nama_file = $item->getRawOriginal('bukti_bayar');
                 return $item;
-            });
+            })
+            : collect();
 
         return $data;
     }

@@ -356,11 +356,11 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         });
 
     // ===================== ADMIN META ===================== //
-    Route::middleware(['auth', 'role:pegawai'])->prefix('meta')
-        ->controller(MetaController::class)->name('meta.')->group(function () {
+    Route::middleware(['auth', 'role:pegawai'])->controller(MetaController::class)->group(function () {
+        Route::prefix('meta')->name('meta.')->group(function () {
             Route::get('/', 'dashboard')->name('dashboard');
 
-            // Halaman pesanan
+            // Halaman Pesanan
             Route::get('/pesanan/{proses}', 'pesananView')->name('pesanan');
             Route::get('/pesanan/{proses}/json', 'pesanan')->name('pesanan.json');
             Route::get('/urgent/json', 'urgent')->name('urgent.json');
@@ -368,25 +368,28 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             // Halaman Resi
             Route::get('/resi/{proses}', 'kelolaResi')->name('kelolaResi');
             Route::get('/resi/{proses}/json', 'kelolaResiJson')->name('kelolaResi.json');
-
-            // Create Order Mengantar
-            Route::get('/mengantar/pesanan/create', 'create')->name('mengantar.create');
-            Route::post('/mengantar/pesanan', 'store')->name('mengantar.store');
-            Route::get('/mengantar/ongkos-kirim', 'estimasiOngkosKirim')->name('mengantar.shippingEstimate');
-            Route::get('/mengantar/alamat-pickup/cari', 'searchPickupAddress')->name('mengantar.pickupAddress.search');
-            Route::post('/mengantar/alamat-pickup', 'storePickupAddress')->name('mengantar.pickupAddress.store');
-            Route::put('/mengantar/alamat-pickup/{id}', 'updatePickupAddress')->name('mengantar.pickupAddress.update');
-            Route::delete('/mengantar/alamat-pickup/{id}', 'destroyPickupAddress')->name('mengantar.pickupAddress.destroy');
-
-            // Validasi awal pengajuan pesanan Mengantar
-            Route::post('/mengantar/preview-pesanan', 'previewMengantar')->name('mengantar.preview');
-
-            // Preview pesanan Mengantar
-            Route::post('/mengantar/preview-pesanan', 'previewMengantar')->name('mengantar.preview');
-
-            // Buat pesanan Mengantar
-            Route::post('/mengantar/buat-pesanan', 'buatPesananMengantar')->name('mengantar.createOrder');
         });
+
+        Route::prefix('meta/mengantar')->name('meta.mengantar.')->group(function () {
+            // Halaman Pesanan
+            Route::get('/pesanan/create', 'create')->name('create');
+            Route::post('/pesanan', 'store')->name('store');
+
+            // Estimasi Ongkos Kirim
+            Route::get('/ongkos-kirim', 'estimasiOngkosKirim')->name('shippingEstimate');
+
+            // Kelola Alamat Pickup
+            Route::get('/alamat-pickup/cari', 'searchPickupAddress')->name('pickupAddress.search');
+            Route::post('/alamat-pickup', 'storePickupAddress')->name('pickupAddress.store');
+            Route::put('/alamat-pickup/{id}', 'updatePickupAddress')->name('pickupAddress.update');
+            Route::delete('/alamat-pickup/{id}', 'destroyPickupAddress')->name('pickupAddress.destroy');
+
+            // Preview dan Create Order
+            Route::post('/preview-pesanan', 'previewMengantar')->name('preview');
+            Route::post('/buat-pesanan', 'buatPesananMengantar')->name('createOrder');
+        });
+    });
+
 
     // ===================== EDITOR META ===================== //
     Route::middleware(['auth', 'role:editor'])->prefix('meta/editor')

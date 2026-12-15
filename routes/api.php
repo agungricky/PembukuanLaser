@@ -12,12 +12,20 @@ use App\Http\Controllers\Api\ChatKlarifikasiMediaController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
 use App\Http\Controllers\Api\MengantarController;
+use App\Http\Controllers\Api\MengantarWebhookController;
 
 Route::post('/login', [AuthController::class, 'login'])->name('api.login');
 Route::get('/file', [FileGatorController::class, 'show'])
     ->withoutMiddleware('auth:sanctum')
     ->middleware('signed')
     ->name('file');
+
+// ===================== WEBHOOK MENGANTAR ===================== //
+Route::prefix('webhooks')->name('webhooks.')->group(function () {
+    Route::post('/mengantar', [MengantarWebhookController::class, 'handle'])
+        ->middleware('throttle:60,1')
+        ->name('mengantar');
+});
 
 Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
     // Auth

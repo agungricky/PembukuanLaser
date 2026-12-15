@@ -64,13 +64,29 @@ class MetaController extends Controller
         ));
 
         $desaId = $data->informasiPembeli->address->desa ?? null;
-        $alamat = filled($desaId) ? $this->wilayahIndo->alamatLengkap($desaId) : null;
+        $alamat = null;
+        if (is_string($desaId) && preg_match('/^\d{2}\.\d{2}\.\d{2}\.\d{4}$/', $desaId)) {
+            try {
+                $alamat = $this->wilayahIndo->alamatLengkap($desaId);
+            } catch (\Throwable) {
+                // Data pesanan lama dapat menyimpan nama wilayah, bukan kode.
+                // Rincian tetap ditampilkan menggunakan nilai yang tersimpan.
+            }
+        }
 
         if (isset($data->informasiPembeli->address)) {
-            $data->informasiPembeli->address->namaProvinsi = $alamat->provinsi->name ?? null;
-            $data->informasiPembeli->address->namaKabupatenKota = $alamat->kabupaten_kota->name ?? null;
-            $data->informasiPembeli->address->namaKecamatan = $alamat->kecamatan->name ?? null;
-            $data->informasiPembeli->address->namaDesa = $alamat->desa->name ?? null;
+            $data->informasiPembeli->address->namaProvinsi = $alamat?->provinsi?->name
+                ?? $data->informasiPembeli->address->provinsi
+                ?? null;
+            $data->informasiPembeli->address->namaKabupatenKota = $alamat?->kabupaten_kota?->name
+                ?? $data->informasiPembeli->address->kabupatenKota
+                ?? null;
+            $data->informasiPembeli->address->namaKecamatan = $alamat?->kecamatan?->name
+                ?? $data->informasiPembeli->address->kecamatan
+                ?? null;
+            $data->informasiPembeli->address->namaDesa = $alamat?->desa?->name
+                ?? $data->informasiPembeli->address->desa
+                ?? null;
         }
 
         $isAdvertiser = $user->role === 'advertiser';
