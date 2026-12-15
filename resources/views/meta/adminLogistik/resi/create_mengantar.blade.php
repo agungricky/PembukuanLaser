@@ -79,10 +79,11 @@
                 @csrf
 
                 <div class="row g-3">
-                    {{-- Form Dinamis --}}
+                    {{-- Kolom Kiri --}}
                     <div class="col-xl-8">
                         <div class="card border-0 shadow-sm mb-3">
                             <div class="card-body p-3 p-lg-4">
+                                {{-- Header --}}
                                 <div class="d-flex justify-content-between align-items-center mb-3">
                                     <div>
                                         <h6 class="mb-1 fw-semibold">Detail pesanan & penerima</h6>
@@ -98,6 +99,7 @@
                                     </div>
                                 </div>
 
+                                {{-- Form Dinamis --}}
                                 <div class="vstack gap-3">
                                     @foreach ($orders as $index => $order)
                                         @php
@@ -112,14 +114,10 @@
                                                 )
                                                 ->filter()
                                                 ->join(', ');
-                                            $quantity = max(1, (int) $products->sum('jumlah'));
+                                            $quantity = (int) $products->sum('jumlah');
                                             $orderInput = $oldOrders[$index] ?? [];
-                                        @endphp
-
-                                        @php
                                             $verified = old("orders.$index.verified", $orderInput['verified'] ?? false);
                                         @endphp
-
                                         <div class="order-card border rounded-3 p-3 {{ $verified ? 'is-verified' : '' }}"
                                             data-index="{{ $index }}">
 
@@ -141,11 +139,14 @@
                                                     <i class="bi bi-x-lg"></i>
                                                 </button>
                                             </div>
-                                            <input type="hidden" name="orders[{{ $index }}][no_pesanan]"
-                                                value="{{ $order->no_pesanan }}">
-                                            <input type="hidden" class="destination-id"
-                                                name="orders[{{ $index }}][destination_id]"
-                                                value="{{ old("orders.$index.destination_id", $address?->id_alamat_mengantar) }}">
+
+                                            <div>
+                                                <input type="hidden" name="orders[{{ $index }}][no_pesanan]"
+                                                    value="{{ $order->no_pesanan }}">
+                                                <input type="hidden" class="destination-id"
+                                                    name="orders[{{ $index }}][destination_id]"
+                                                    value="{{ old("orders.$index.destination_id", $address?->id_alamat_mengantar) }}">
+                                            </div>
 
                                             <div class="order-fields">
                                                 {{-- Info Pembeli --}}
@@ -160,6 +161,7 @@
                                                                 tujuan</small>
                                                         </div>
                                                     </div>
+
                                                     <div class="row g-3">
                                                         {{-- Nama Pembeli --}}
                                                         <div class="col-md-6">
@@ -191,7 +193,8 @@
 
                                                         {{-- Provinsi --}}
                                                         <div class="col-12 col-md-4 address-region-field">
-                                                            <label class="form-label small fw-semibold text-muted mb-1">Provinsi</label>
+                                                            <label
+                                                                class="form-label small fw-semibold text-muted mb-1">Provinsi</label>
                                                             <input type="text" class="form-control form-control-sm"
                                                                 name="orders[{{ $index }}][receiver_province]"
                                                                 value="{{ old("orders.$index.receiver_province", $address?->provinsi) }}">
@@ -199,7 +202,9 @@
 
                                                         {{-- Kabupaten / Kota --}}
                                                         <div class="col-12 col-md-4 address-region-field">
-                                                            <label class="form-label small fw-semibold text-muted mb-1">Kabupaten / kota</label>
+                                                            <label
+                                                                class="form-label small fw-semibold text-muted mb-1">Kabupaten
+                                                                / kota</label>
                                                             <input type="text" class="form-control form-control-sm"
                                                                 name="orders[{{ $index }}][receiver_city]"
                                                                 value="{{ old("orders.$index.receiver_city", $address?->kabupaten_kota) }}">
@@ -207,7 +212,8 @@
 
                                                         {{-- Kecamatan --}}
                                                         <div class="col-12 col-md-4 address-region-field">
-                                                            <label class="form-label small fw-semibold text-muted mb-1">Kecamatan</label>
+                                                            <label
+                                                                class="form-label small fw-semibold text-muted mb-1">Kecamatan</label>
                                                             <input type="text" class="form-control form-control-sm"
                                                                 name="orders[{{ $index }}][receiver_district]"
                                                                 value="{{ old("orders.$index.receiver_district", $address?->kecamatan) }}">
@@ -217,7 +223,9 @@
 
                                                         {{-- Desa / Kelurahan --}}
                                                         <div class="col-12 col-md-8 address-region-field">
-                                                            <label class="form-label small fw-semibold text-muted mb-1">Desa / kelurahan</label>
+                                                            <label
+                                                                class="form-label small fw-semibold text-muted mb-1">Desa /
+                                                                kelurahan</label>
                                                             <input type="text" class="form-control form-control-sm"
                                                                 name="orders[{{ $index }}][receiver_subdistrict]"
                                                                 value="{{ old("orders.$index.receiver_subdistrict", $address?->desa) }}">
@@ -225,7 +233,9 @@
 
                                                         {{-- Kode POS --}}
                                                         <div class="col-12 col-md-4 address-region-field">
-                                                            <label class="form-label small fw-semibold text-muted mb-1">Kode pos</label>
+                                                            <label
+                                                                class="form-label small fw-semibold text-muted mb-1">Kode
+                                                                pos</label>
                                                             <input type="text" inputmode="numeric" maxlength="5"
                                                                 class="form-control form-control-sm"
                                                                 name="orders[{{ $index }}][kodepos]"
@@ -284,6 +294,7 @@
                                                     </div>
                                                 </section>
 
+                                                {{-- Pembayaran dan Pengiriman --}}
                                                 <section class="detail-section">
                                                     <div class="detail-section-heading">
                                                         <span class="detail-section-icon">
@@ -301,13 +312,37 @@
                                                         {{-- Metode Pembayaran --}}
                                                         <div class="col-12">
                                                             <label class="form-label small fw-semibold">Pembayaran</label>
-                                                            @php $paymentValue = old("orders.$index.payment_type", 'non_cod'); @endphp
+                                                            @php
+                                                                $jenisTransaksi = data_get(
+                                                                    $order->toArray(),
+                                                                    'bukti_pembayaran.jenis_transaksi',
+                                                                );
+
+                                                                $paymentValue = old(
+                                                                    "orders.$index.payment_type",
+                                                                    $jenisTransaksi,
+                                                                );
+                                                                $paymentValue = in_array(
+                                                                    $paymentValue,
+                                                                    ['cod', 'dp'],
+                                                                    true,
+                                                                )
+                                                                    ? 'cod'
+                                                                    : (in_array(
+                                                                        $paymentValue,
+                                                                        ['non_cod', 'non-cod', 'por'],
+                                                                        true,
+                                                                    )
+                                                                        ? 'non_cod'
+                                                                        : $paymentValue);
+                                                            @endphp
                                                             <div class="row g-2">
                                                                 <div class="col-6">
                                                                     <input type="radio" class="btn-check payment-radio"
                                                                         id="paymentCod{{ $index }}"
                                                                         name="orders[{{ $index }}][payment_type]"
-                                                                        value="cod" @checked($paymentValue === 'cod')>
+                                                                        value="cod" @checked($paymentValue === 'cod')
+                                                                        required>
                                                                     <label
                                                                         class="btn btn-outline-primary payment-option w-100 py-2"
                                                                         for="paymentCod{{ $index }}">
@@ -318,7 +353,8 @@
                                                                     <input type="radio" class="btn-check payment-radio"
                                                                         id="paymentNonCod{{ $index }}"
                                                                         name="orders[{{ $index }}][payment_type]"
-                                                                        value="non_cod" @checked($paymentValue === 'non_cod')>
+                                                                        value="non_cod" @checked($paymentValue === 'non_cod')
+                                                                        required>
                                                                     <label
                                                                         class="btn btn-outline-primary payment-option w-100 py-2"
                                                                         for="paymentNonCod{{ $index }}">
@@ -328,18 +364,55 @@
                                                             </div>
                                                         </div>
 
-                                                        {{-- Nilai Barang --}}
-                                                        <div class="col-md-4">
-                                                            <label class="form-label small fw-semibold">Nilai barang
-                                                                (Rp)</label>
-                                                            @php $goodsValue = old("orders.$index.goods_value", $order->total_harga ?? 0); @endphp
+                                                        {{-- Nilai Barang / Nilai COD --}}
+                                                        <div class="col-md-4 payment-value-wrap"
+                                                            data-goods-name="orders[{{ $index }}][goods_value]"
+                                                            data-cod-name="orders[{{ $index }}][cod_value]">
+                                                            <label
+                                                                class="form-label small fw-semibold payment-value-label">
+                                                                {{ $paymentValue === 'cod' ? 'Nilai COD' : 'Nilai barang' }}
+                                                                (Rp)
+                                                            </label>
+                                                            @php
+                                                                // Ambil data bukti pembayaran
+                                                                $buktiPembayaran = data_get(
+                                                                    $order->toArray(),
+                                                                    'bukti_pembayaran',
+                                                                    [],
+                                                                );
+
+                                                                // Ambil jenis transaksi
+                                                                $jenisTransaksi = data_get(
+                                                                    $buktiPembayaran,
+                                                                    'jenis_transaksi',
+                                                                );
+
+                                                                // Ambil nominal berdasarkan jenis transaksi
+                                                                $nominalPembayaran = in_array(
+                                                                    $jenisTransaksi,
+                                                                    ['cod', 'non_cod', 'dp', 'por'],
+                                                                    true,
+                                                                )
+                                                                    ? data_get($buktiPembayaran, $jenisTransaksi, 0)
+                                                                    : 0;
+
+                                                                // Tentukan field berdasarkan metode pembayaran Mengantar
+                                                                $paymentField =
+                                                                    $paymentValue === 'cod'
+                                                                        ? 'cod_value'
+                                                                        : 'goods_value';
+                                                                $paymentAmount = old(
+                                                                    "orders.$index.$paymentField",
+                                                                    $nominalPembayaran,
+                                                                );
+                                                            @endphp
                                                             <input type="text" inputmode="numeric"
-                                                                class="form-control form-control-sm format-input format-rupiah money-field"
+                                                                class="form-control form-control-sm format-input format-rupiah money-field payment-value-display"
                                                                 data-format="rupiah" autocomplete="off"
-                                                                value="{{ $goodsValue !== null && $goodsValue !== '' ? 'Rp ' . number_format((float) $goodsValue, 0, ',', '.') : '' }}">
-                                                            <input type="hidden" class="format-raw"
-                                                                name="orders[{{ $index }}][goods_value]"
-                                                                value="{{ $goodsValue }}">
+                                                                value="{{ $paymentAmount !== null && $paymentAmount !== '' ? 'Rp ' . number_format((float) $paymentAmount, 0, ',', '.') : '' }}">
+                                                            <input type="hidden" class="format-raw payment-value-raw"
+                                                                name="orders[{{ $index }}][{{ $paymentField }}]"
+                                                                value="{{ $paymentAmount }}">
                                                         </div>
 
                                                         {{-- Berat Paket --}}
@@ -364,7 +437,7 @@
                                                             <label class="form-label small fw-semibold">Jumlah
                                                                 produk</label>
                                                             <div class="input-group input-group-sm">
-                                                                @php $quantityValue = max(1, (int) $products->sum('jumlah')); @endphp
+                                                                @php $quantityValue = $quantity; @endphp
                                                                 <input type="text" inputmode="numeric"
                                                                     class="form-control bg-light format-input format-angka quantity-display"
                                                                     data-format="angka" autocomplete="off"
@@ -373,20 +446,8 @@
                                                                 <input type="hidden" class="format-raw"
                                                                     name="orders[{{ $index }}][quantity]"
                                                                     value="{{ $quantityValue }}">
-                                                                <span class="input-group-text">pcs</span>
+                                                                <span class="input-group-text">Qty</span>
                                                             </div>
-                                                        </div>
-
-                                                        {{-- Nilai COD --}}
-                                                        <div
-                                                            class="col-12 cod-value-wrap {{ $paymentValue !== 'cod' ? 'd-none' : '' }}">
-                                                            <label class="form-label small fw-semibold">Nilai COD
-                                                                (Rp)</label>
-                                                            <input type="number" min="0"
-                                                                class="form-control form-control-sm money-field cod-value"
-                                                                name="orders[{{ $index }}][cod_value]"
-                                                                value="{{ old("orders.$index.cod_value", $order->total_harga ?? 0) }}"
-                                                                @disabled($paymentValue !== 'cod')>
                                                         </div>
 
                                                         {{-- Pilihan Ekspedisi --}}
@@ -397,20 +458,32 @@
                                                                 $courierAliases = [
                                                                     'J&T' => 'JT',
                                                                     'J&T Express' => 'JT',
+                                                                    'JNT' => 'JT',
+                                                                    'JNT Express' => 'JT',
                                                                     'Sap' => 'SAP',
-                                                                    'SAP' => 'SAP',
                                                                     'SAP Express' => 'SAP',
                                                                     'SiCepat Express' => 'SiCepat',
                                                                     'ID Express' => 'iDexpress',
                                                                     'ID Express Indonesia' => 'iDexpress',
                                                                     'Pos Indonesia' => 'pos',
                                                                 ];
+
                                                                 $courierValue = old(
                                                                     "orders.$index.courier",
-                                                                    $order->kurir ?? '',
+                                                                    $order->kurir ?: 'JNE',
                                                                 );
                                                                 $courierValue =
                                                                     $courierAliases[$courierValue] ?? $courierValue;
+                                                                if (
+                                                                    in_array(
+                                                                        strtolower(trim((string) $courierValue)),
+                                                                        ['jnt', 'jnt express', 'j&t', 'j&t express'],
+                                                                        true,
+                                                                    )
+                                                                ) {
+                                                                    $courierValue = 'JT';
+                                                                }
+
                                                                 $courierOptions = [
                                                                     'JNE' => 'JNE',
                                                                     'SiCepat' => 'SiCepat',
@@ -422,30 +495,26 @@
                                                                     'pos' => 'Pos Indonesia',
                                                                     'spx' => 'SPX Express',
                                                                 ];
-                                                                $courierLogoUrls = collect($courierOptions)
-                                                                    ->mapWithKeys(function ($label, $courier) {
-                                                                        $relativePath =
-                                                                            'images/courier/' .
-                                                                            strtolower($courier) .
-                                                                            '.png';
-                                                                        $absolutePath = public_path($relativePath);
 
-                                                                        return [
-                                                                            $courier =>
-                                                                                asset($relativePath) .
-                                                                                '?v=' .
-                                                                                (is_file($absolutePath)
-                                                                                    ? filemtime($absolutePath)
-                                                                                    : 1),
-                                                                        ];
-                                                                    })
-                                                                    ->all();
+                                                                $courierLogoUrls = [];
+                                                                foreach ($courierOptions as $courier => $label) {
+                                                                    $relativePath =
+                                                                        'images/courier/' .
+                                                                        strtolower($courier) .
+                                                                        '.png';
+                                                                    $absolutePath = public_path($relativePath);
+                                                                    $version = is_file($absolutePath)
+                                                                        ? filemtime($absolutePath)
+                                                                        : 1;
+                                                                    $courierLogoUrls[$courier] =
+                                                                        asset($relativePath) . '?v=' . $version;
+                                                                }
                                                             @endphp
 
-                                                            {{-- Select asli untuk kebutuhan form dan JavaScript --}}
                                                             <select class="courier-select visually-hidden"
                                                                 name="orders[{{ $index }}][courier]"
-                                                                aria-label="Pilih ekspedisi" required>
+                                                                aria-label="Pilih ekspedisi" required
+                                                                data-initial-courier="{{ $courierValue }}">
                                                                 <option value="">Pilih kurir</option>
                                                                 @foreach ($courierOptions as $courier => $label)
                                                                     <option value="{{ $courier }}"
@@ -458,8 +527,6 @@
 
                                                             {{-- Tombol Ekspedisi --}}
                                                             <div class="courier-options d-flex flex-wrap gap-2"></div>
-
-                                                            {{-- Pilihan Layanan --}}
                                                             <div class="courier-service-panel d-none rounded-3 p-3 mt-3">
                                                                 <div class="small fw-semibold mb-2 courier-service-title">
                                                                     Pilih layanan ekspedisi
@@ -469,7 +536,7 @@
                                                                 </div>
                                                                 <input type="text"
                                                                     class="form-control form-control-sm courier-service-input"
-                                                                    name="orders[{{ $index }}][service]"
+                                                                    readonly name="orders[{{ $index }}][service]"
                                                                     value="{{ old("orders.$index.service") }}"
                                                                     placeholder="Regular / EZ / Cargo">
                                                             </div>
@@ -481,9 +548,9 @@
                                                                 Instruksi pengiriman
                                                                 <span class="text-muted fw-normal">(opsional)</span>
                                                             </label>
-                                                            <textarea class="form-control form-control-sm" rows="2"
+                                                            <textarea class="form-control form-control-sm" rows="1"
                                                                 name="orders[{{ $index }}][delivery_instruction]"
-                                                                placeholder="Tolong penerima dihubungi sebelum paket diantar.">{{ old("orders.$index.delivery_instruction") }}</textarea>
+                                                                placeholder="Tolong penerima dihubungi sebelum paket diantar.">{{ old("orders.$index.delivery_instruction", 'HUBUNGI CUSTOMER SEBELUM KIRIM.') }}</textarea>
                                                         </div>
 
                                                         {{-- Barang Berbahaya --}}
@@ -497,14 +564,18 @@
                                                                         Tandai sebagai Barang Berbahaya
                                                                     </span>
                                                                     <small class="d-block text-muted">
-                                                                        Mengantar akan menampilkan opsi full darat yang tersedia.
+                                                                        Mengantar akan menampilkan opsi full darat yang
+                                                                        tersedia.
                                                                     </small>
                                                                 </span>
                                                                 <span class="form-check form-switch m-0">
-                                                                    <input class="form-check-input" type="checkbox"
-                                                                        role="switch"
+                                                                    <input type="hidden"
                                                                         name="orders[{{ $index }}][dangerous_goods]"
-                                                                        value="1" @checked(old("orders.$index.dangerous_goods", $order->barang_berbahaya ?? false))>
+                                                                        value="0">
+                                                                    <input class="form-check-input dangerous-goods-toggle"
+                                                                        type="checkbox" role="switch"
+                                                                        name="orders[{{ $index }}][dangerous_goods]"
+                                                                        value="1" disabled>
                                                                 </span>
                                                             </label>
                                                         </div>
@@ -530,18 +601,39 @@
                                                                     </div>
                                                                     <div class="shipping-breakdown-row d-none"
                                                                         data-shipping-breakdown-row="discount">
-                                                                        <span data-shipping-discount-label>Diskon Pengiriman</span>
-                                                                        <strong class="text-danger" data-shipping-discount>-Rp0</strong>
+                                                                        <span data-shipping-discount-label>Diskon
+                                                                            Pengiriman</span>
+                                                                        <strong class="text-danger"
+                                                                            data-shipping-discount>-Rp0</strong>
                                                                     </div>
                                                                     <div class="shipping-breakdown-row d-none"
                                                                         data-shipping-breakdown-row="extra-discount">
-                                                                        <span data-shipping-extra-discount-label>Extra Discount</span>
-                                                                        <strong class="text-danger" data-shipping-extra-discount>-Rp0</strong>
+                                                                        <span data-shipping-extra-discount-label>Extra
+                                                                            Discount</span>
+                                                                        <strong class="text-danger"
+                                                                            data-shipping-extra-discount>-Rp0</strong>
                                                                     </div>
-                                                                    <div class="shipping-breakdown-row shipping-breakdown-total">
-                                                                        <span>Total Pembayaran</span>
+                                                                    <div class="shipping-breakdown-row d-none"
+                                                                        data-shipping-breakdown-row="adjustment">
+                                                                        <span>Penyesuaian tarif API</span>
+                                                                        <strong data-shipping-adjustment>Rp0</strong>
+                                                                    </div>
+                                                                    <div class="shipping-breakdown-row d-none"
+                                                                        data-shipping-breakdown-row="cod-fee">
+                                                                        <span>Biaya COD (informasi API)</span>
+                                                                        <strong data-shipping-cod-fee>Rp0</strong>
+                                                                    </div>
+                                                                    <div class="shipping-breakdown-row d-none"
+                                                                        data-shipping-breakdown-row="cod-ppn">
+                                                                        <span>PPN COD (11% biaya COD)</span>
+                                                                        <strong data-shipping-cod-ppn>Rp0</strong>
+                                                                    </div>
+                                                                    <div
+                                                                        class="shipping-breakdown-row shipping-breakdown-total">
+                                                                        <span>Estimasi Ongkir</span>
                                                                         <strong class="text-primary text-nowrap"
-                                                                            data-shipping-estimate-value>Belum dihitung</strong>
+                                                                            data-shipping-estimate-value>Belum
+                                                                            dihitung</strong>
                                                                     </div>
                                                                 </div>
                                                                 <div class="shipping-saving-message d-none"
@@ -554,8 +646,6 @@
                                                         </div>
                                                     </div>
                                                 </section>
-
-
                                             </div>
 
                                             <label class="verification-control"
@@ -584,8 +674,9 @@
                         </div>
                     </div>
 
-                    {{-- Ringkasan --}}
+                    {{-- Kolom Kanan --}}
                     <div class="col-xl-4">
+
                         {{-- Alamat Pickup --}}
                         <div class="card border-0 shadow-sm mb-3 pickup-address-card">
                             <div class="card-body p-3 p-lg-4">
@@ -891,131 +982,159 @@
 @push('scripts')
     <script>
         $(document).ready(function() {
+
             // Menampilkan pilihan ekspedisi beserta logo
             function tampilkanEkspedisi(card) {
-                $(card).find('.courier-options').empty();
+                const $card = $(card);
+                const $select = $card.find('.courier-select');
+                const $options = $card.find('.courier-options');
+                const $title = $card.find('.courier-service-title');
 
-                $(card).find('.courier-select option').each(function() {
-                    if (!$(this).val()) return;
+                // Kosongkan pilihan ekspedisi
+                $options.empty();
 
-                    $(card).find('.courier-options').append(
-                        $('<button>', {
-                            type: 'button',
-                            class: 'courier-option'
-                        })
-                        .attr('data-courier', $(this).val())
-                        .toggleClass('active', $(this).is(':selected'))
-                        .attr('aria-pressed', $(this).is(':selected'))
-                        .prop('disabled', $(this).prop('disabled') ||
-                            $(card).find('.courier-select').prop('disabled'))
-                        .append(
-                            $('<img>', {
-                                src: $(this).attr('data-logo') ||
-                                    "{{ asset('images/courier') }}/" +
-                                    $(this).val().toLowerCase() + '.png',
-                                class: 'courier-logo',
-                                alt: ''
-                            }).on('error', function() {
-                                $(this).remove();
-                            }),
-                            $('<span>').text($(this).text().trim())
-                        )
-                    );
+                // Buat tombol setiap ekspedisi
+                $select.find('option').each(function() {
+                    const $option = $(this);
+                    const courier = $option.val();
+                    const label = $option.text().trim();
+                    const selected = $option.is(':selected');
+                    const disabled = $option.prop('disabled');
+
+                    // Ekspedisi yang tidak tersedia/disabled tidak perlu ditampilkan.
+                    if (!courier || disabled) return;
+
+                    // URL logo ekspedisi
+                    const logo = $option.attr('data-logo') ||
+                        "{{ asset('images/courier') }}/" + courier.toLowerCase() + '.png';
+
+                    // Buat tombol ekspedisi
+                    const $button = $('<button>', {
+                        type: 'button',
+                        class: 'courier-option',
+                        'data-courier': courier,
+                        'aria-pressed': selected,
+                        disabled: disabled
+                    }).toggleClass('active', selected);
+                    $button.attr('title', $option.attr('data-reason') || label);
+
+                    const $image = $('<img>', {
+                        src: logo,
+                        class: 'courier-logo',
+                        alt: ''
+                    }).on('error', function() {
+                        $(this).remove();
+                    });
+                    $button.append($image, $('<span>').text(label));
+                    $options.append($button);
                 });
 
-                $(card).find('.courier-service-title').text(
-                    $(card).find('.courier-select').val() ?
-                    'Pilih layanan ' + $(card).find('.courier-select option:selected').text().trim() :
-                    'Pilih layanan ekspedisi'
-                );
+                const selectedCourier = $select.find('option:selected').attr('data-courier-label') ||
+                    $select.find('option:selected').text().trim();
+                const title = $select.val() ? 'Pilih layanan ' + selectedCourier : 'Pilih layanan ekspedisi';
+                $title.text(title);
             }
 
             // Memilih ekspedisi
             $(document).on('click', '.courier-option', function() {
-                if ($(this).hasClass('active')) return;
-
-                $(this).closest('.order-card').find('.courier-service-panel')
-                    .addClass('d-none')
-                    .find('.courier-service-options').empty();
-                $(this).closest('.order-card').find('.courier-service-input').val('');
-
-                $(this).closest('.order-card').find('.courier-select')
-                    .val($(this).attr('data-courier')).trigger('change');
+                const $button = $(this);
+                if ($button.hasClass('active') || $button.prop('disabled')) return;
+                const $card = $button.closest('.order-card');
+                $card.find('.courier-service-input').val('');
+                $card.find('.courier-select').val($button.attr('data-courier')).trigger('change');
             });
 
-            // Sinkronisasi pilihan ekspedisi
+            // Sinkronisasi tampilan tombol dengan select asli
             $(document).on('change', '.courier-select', function() {
-                var card = $(this).closest('.order-card');
-                tampilkanEkspedisi(card);
-                $(card).find('.courier-service-panel').addClass('d-none');
-                $(card).find('.courier-service-options').empty();
-                $(card).find('.courier-service-input').val('');
+                tampilkanEkspedisi($(this).closest('.order-card'));
             });
 
             // Menampilkan ekspedisi saat halaman dibuka
             $('.courier-select').each(function() {
-                tampilkanEkspedisi($(this).closest('.order-card'));
+                const $card = $(this).closest('.order-card');
+                tampilkanEkspedisi($card);
+                const observer = new MutationObserver(() => {
+                    tampilkanEkspedisi($card);
+                });
 
-                new MutationObserver(() => {
-                    tampilkanEkspedisi($(this).closest('.order-card'));
-                }).observe(this, {
+                observer.observe(this, {
                     childList: true,
                     subtree: true,
                     attributes: true,
-                    attributeFilter: ['disabled', 'selected', 'value', 'label']
+                    attributeFilter: ['disabled', 'selected', 'value', 'label', 'data-reason']
                 });
             });
 
-            // Menampilkan pilihan layanan beserta logo ekspedisi
-            window.tampilkanLayananKurir = function(card, layanan) {
-                var $card = $(card);
-                var $panel = $card.find('.courier-service-panel');
-                var adaLayanan = Array.isArray(layanan) && layanan.length > 0;
-
-                $panel.toggleClass('d-none', !adaLayanan);
-                $card.find('.courier-service-options').empty();
-                $card.find('.courier-service-input').toggleClass('d-none', adaLayanan);
-
-                if (!adaLayanan) return;
-
-                $.each(layanan, function(index, item) {
-                    $card.find('.courier-service-options').append(
-                        $('<button>', {
-                            type: 'button',
-                            class: 'courier-service-option'
+            // Menampilkan layanan Reguler, Lite, Cargo, dan layanan lain dari API
+            window.tampilkanLayananKurir = function(card, layanan, pertahankanPilihan = false) {
+                const $card = $(card);
+                const $panel = $card.find('.courier-service-panel');
+                const $options = $card.find('.courier-service-options');
+                const $serviceInput = $card.find('.courier-service-input');
+                const $select = $card.find('.courier-select');
+                const daftar = Array.isArray(layanan) ? layanan : [];
+                const tersedia = daftar.filter(item => item && item.available);
+                $panel.toggleClass('d-none', daftar.length === 0);
+                $options.empty();
+                $serviceInput.addClass('d-none');
+                if (!daftar.length) {
+                    if (!pertahankanPilihan) $serviceInput.val('');
+                    return;
+                }
+                let selectedService = String($serviceInput.val() || '');
+                if (!tersedia.some(item => item.value === selectedService)) {
+                    selectedService = tersedia[0]?.value || '';
+                }
+                $serviceInput.val(selectedService);
+                const courier = $select.val() || '';
+                const logo = $select.find('option:selected').attr('data-logo') ||
+                    "{{ asset('images/courier') }}/" + courier.toLowerCase() + '.png';
+                daftar.forEach(function(item) {
+                    const selected = selectedService === item.value;
+                    const $button = $('<button>', {
+                        type: 'button',
+                        class: 'courier-service-option',
+                        'data-service': item.value,
+                        'aria-pressed': String(selected),
+                        disabled: !item.available || $serviceInput.prop('disabled'),
+                        title: item.reason || item.label
+                    }).toggleClass('active', selected);
+                    const $icon = $('<i>', {
+                        class: 'bi bi-circle service-radio-icon'
+                    });
+                    const $label = $('<span>').text(item.label + (item.available ?
+                        ' - Rp' + Number(item.total).toLocaleString('id-ID') : ' - ' + item
+                        .reason));
+                    const $image = $('<img>', {
+                            class: 'courier-logo',
+                            alt: ''
                         })
-                        .attr('data-service', item.value)
-                        .toggleClass('active',
-                            $card.find('.courier-service-input').val() === item.value)
-                        .prop('disabled', $card.find('.courier-service-input').prop('disabled'))
-                        .append(
-                            $('<i>', {
-                                class: 'bi bi-circle service-radio-icon'
-                            }),
-                            $('<span>').text(item.label),
-                            $('<img>', {
-                                src: "{{ asset('images/courier') }}/" +
-                                    ($card.find('.courier-select').val() || '').toLowerCase() +
-                                    '.png',
-                                class: 'courier-logo',
-                                alt: ''
-                            }).on('error', function() {
-                                $(this).remove();
-                            })
-                        )
-                    );
+                        .on('error', function() {
+                            $(this).remove();
+                        }).attr('src', logo);
+                    $button.append($icon, $label, $image);
+                    $options.append($button);
                 });
-            }
+            };
 
-            // Memilih layanan
+            // Memilih layanan ekspedisi
             $(document).on('click', '.courier-service-option', function() {
-                $(this).closest('.courier-service-options')
-                    .find('.courier-service-option').removeClass('active');
+                const $button = $(this);
+                if ($button.prop('disabled')) return;
+                const $card = $button.closest('.order-card');
+                const $options = $button.closest('.courier-service-options');
+                const $serviceInput = $card.find('.courier-service-input');
+                const service = $button.attr('data-service');
 
-                $(this).addClass('active');
+                // Reset status aktif seluruh pilihan layanan
+                $options.find('.courier-service-option').removeClass('active').attr('aria-pressed',
+                'false');
 
-                $(this).closest('.order-card').find('.courier-service-input')
-                    .val($(this).attr('data-service')).trigger('change');
+                // Aktifkan layanan yang dipilih
+                $button.addClass('active').attr('aria-pressed', 'true');
+
+                // Simpan layanan yang dipilih
+                $serviceInput.val(service).trigger('change');
             });
         });
 
@@ -1332,8 +1451,8 @@
 
                 var isCustom = $schedule.val() === 'custom';
                 var $option = $schedule.find('option:selected');
-                var days = isCustom ? 2 : Number($option.data('days'));
-                var time = isCustom ? '19:00' : $option.data('time');
+                var days = isCustom ? Number(@json($selectedPickupDays)) : Number($option.data('days'));
+                var time = isCustom ? @json($selectedPickupTime) : $option.data('time');
 
                 $('#formJadwalCustom').toggleClass('d-none', !isCustom);
                 $('#jadwalAktifKeteranganContainer').toggleClass('d-none', isCustom);
@@ -1360,7 +1479,7 @@
                 perbaruiTanggalPickup();
             }
 
-            $('#pickupDays').on('input change', perbaruiTanggalPickup);
+            $('#pickupDays, #pickupTime').on('input change', perbaruiTanggalPickup);
             $('#pickupScheduleId').on('change', aturJadwalPickup);
             $('#hapusPilihanPickup').on('click', function() {
                 $('#pickupScheduleId').val('custom').trigger('change');
@@ -1388,17 +1507,98 @@
                 $('#activeOrderBadge').text(activeCards.length + ' pesanan');
                 $('#summaryItems').text(items);
                 $('#summaryWeight').text(weight.toLocaleString('id-ID'));
-                $('#submitMengantar').prop('disabled', activeCards.length === 0);
+                $('#submitMengantar').prop('disabled', activeCards.length === 0 ||
+                    activeCards.toArray().some(card => !$(card).hasClass('is-verified') || !$(card).data(
+                        'shipping-valid')));
             }
 
             // Menagtur tampilan Field jenis pembayaran
             function kolompembayaran(card) {
                 var $card = $(card);
                 var isCod = $card.find('.payment-radio:checked').val() === 'cod';
-                $card.find('.cod-value-wrap').toggleClass('opacity-50', !isCod);
-                if (!$card.hasClass('is-verified')) {
-                    $card.find('.cod-value').prop('disabled', !isCod);
+                var $paymentValue = $card.find('.payment-value-wrap');
+                var $rawValue = $paymentValue.find('.payment-value-raw');
+                $paymentValue.find('.payment-value-label').text(isCod ? 'Nilai COD (Rp)' : 'Nilai barang (Rp)');
+                $rawValue.attr('name', isCod ? $paymentValue.data('cod-name') : $paymentValue.data('goods-name'));
+            }
+
+            function inisialisasiPilihanKurir(card) {
+                var $card = $(card);
+                var $courier = $card.find('.courier-select');
+
+                if ($card.data('courier-payment-state')) return;
+
+                var metodeAktif = $card.find('.payment-radio:checked').val() || 'non_cod';
+                var kurirAwal = $courier.attr('data-initial-courier') || $courier.val() || '';
+                var pilihanPerMetode = {
+                    cod: '',
+                    non_cod: kurirAwal
+                };
+
+                // Jika halaman memang dibuka dalam mode COD, pertahankan nilai yang sudah ada.
+                if (metodeAktif === 'cod') {
+                    pilihanPerMetode.cod = $courier.val() || '';
                 }
+
+                $card.data('courier-payment-state', pilihanPerMetode);
+                const logos = {};
+                $courier.find('option[data-logo]').each(function() {
+                    logos[this.value] = $(this).attr('data-logo');
+                });
+                $card.data('courier-logos', logos);
+                $card.data('active-payment-type', metodeAktif);
+                // Jika sudah ada kurir dari database, jangan biarkan API menggantinya
+                // dengan kurir pertama yang biasanya JNE.
+                $card.data('courier-auto-select', !kurirAwal);
+            }
+
+            function simpanPilihanKurir(card) {
+                var $card = $(card);
+                inisialisasiPilihanKurir($card);
+
+                var metodeAktif = $card.data('active-payment-type');
+                var pilihanPerMetode = $card.data('courier-payment-state');
+                pilihanPerMetode[metodeAktif] = $card.find('.courier-select').val() || '';
+            }
+
+            function sinkronkanKurirDenganPembayaran(card) {
+                var $card = $(card);
+                inisialisasiPilihanKurir($card);
+
+                var metodeSebelumnya = $card.data('active-payment-type');
+                var metodeBerikutnya = $card.find('.payment-radio:checked').val() || 'non_cod';
+                var pilihanPerMetode = $card.data('courier-payment-state');
+
+                if (metodeSebelumnya !== metodeBerikutnya) {
+                    simpanPilihanKurir($card);
+                }
+
+                var kurirDatabase = $card.find('.courier-select').attr('data-initial-courier') || '';
+                var kurirBerikutnya = metodeBerikutnya === 'non_cod' ?
+                    (pilihanPerMetode[metodeBerikutnya] || kurirDatabase || '') :
+                    (pilihanPerMetode[metodeBerikutnya] || '');
+                $card.data('active-payment-type', metodeBerikutnya);
+                // COD yang baru dipilih harus tetap kosong sampai pengguna memilih kurir.
+                $card.data('courier-auto-select', metodeBerikutnya === 'non_cod' && !kurirBerikutnya);
+
+                var $courier = $card.find('.courier-select');
+                var adaKurirBerikutnya = $courier.find('option').filter(function() {
+                    return $(this).val() === kurirBerikutnya;
+                }).length > 0;
+
+                // Kurir JT bisa hilang dari daftar saat COD karena tidak mendukung COD.
+                // Tambahkan kembali opsi database agar dapat dipilih ketika kembali ke Non-COD.
+                if (kurirBerikutnya && !adaKurirBerikutnya) {
+                    $('<option>', {
+                        value: kurirBerikutnya,
+                        text: namaKurir(kurirBerikutnya)
+                    }).appendTo($courier);
+                }
+
+                $card.find('.courier-service-input').val('');
+                // Simpan tujuan pilihan walaupun option lama masih disabled dari mode pembayaran sebelumnya.
+                $card.data('courier-requested', kurirBerikutnya);
+                $courier.val(kurirBerikutnya);
             }
 
             function formatRupiah(value) {
@@ -1406,44 +1606,96 @@
             }
 
             function kosongkanRincianPembayaran($estimate) {
-                var $breakdown = $estimate.find('[data-shipping-breakdown]');
-                $breakdown.find('[data-shipping-breakdown-row="base"] strong').text('Belum dihitung');
-                $breakdown.find('[data-shipping-breakdown-row="discount"], [data-shipping-breakdown-row="extra-discount"]')
-                    .addClass('d-none');
-                $breakdown.find('[data-shipping-estimate-value]').text('Belum dihitung');
+                const $breakdown = $estimate.find('[data-shipping-breakdown]');
+                $breakdown.find('[data-shipping-base], [data-shipping-estimate-value]').text('Belum dihitung');
+                $breakdown.find(
+                    '[data-shipping-breakdown-row="discount"], [data-shipping-breakdown-row="extra-discount"], [data-shipping-breakdown-row="adjustment"], [data-shipping-breakdown-row="cod-fee"], [data-shipping-breakdown-row="cod-ppn"]'
+                    ).addClass('d-none');
                 $estimate.find('[data-shipping-saving-message]').addClass('d-none');
             }
 
-            function tampilkanRincianPembayaran($estimate, layanan) {
-                var persentaseDiskon = Number(layanan.discountPercent ?? 0);
-                var persentaseTambahan = Number(layanan.discountExtraPercent ?? 0);
-                var hargaNormal = Number(layanan.price ?? layanan.estimatedPrice ?? 0);
-                var diskon = layanan.discount !== undefined && layanan.discount !== null ?
-                    Number(layanan.discount) : hargaNormal * persentaseDiskon / 100;
-                var diskonTambahan = layanan.discountExtra !== undefined && layanan.discountExtra !== null ?
-                    Number(layanan.discountExtra) : hargaNormal * persentaseTambahan / 100;
-                var total = Number(layanan.estimatedSpecialPrice ?? layanan.estimatedPrice ??
-                    hargaNormal - diskon - diskonTambahan);
-                var $breakdown = $estimate.find('[data-shipping-breakdown]');
+            // Normalisasi tarif: utamakan field Cargo pada layanan Cargo.
+            function normalisasiTarif(kode, item) {
+                const cargo = /Cargo$/i.test(kode);
+                const angka = (...values) => {
+                    for (const value of values) {
+                        if (value === null || value === undefined || value === '') continue;
+                        const n = Number(value);
+                        if (Number.isFinite(n) && n >= 0) return n;
+                    }
+                    return null;
+                };
+                const base = cargo ? angka(item.cargoEstimatedPrice, item.cargoPrice, item.price) :
+                    angka(item.estimatedPrice, item.price);
+                const discountPercent = angka(cargo ? item.cargoDiscountPercent : item.discountPercent) ?? 0;
+                const extraPercent = angka(cargo ? item.cargoDiscountExtraPercent : item.discountExtraPercent) ?? 0;
+                const discount = angka(cargo ? item.cargoDiscount : item.discount) ?? (base ?? 0) *
+                    discountPercent / 100;
+                const extra = angka(cargo ? item.cargoDiscountExtra : item.discountExtra) ?? (base ?? 0) *
+                    extraPercent / 100;
+                // Jangan menebak total bila tarif final API tidak ada.
+                const total = cargo ? angka(item.cargoEstimatedSpecialPrice, item.cargoEstimatedPrice, item
+                        .cargoPrice) :
+                    angka(item.estimatedSpecialPrice, item.estimatedPrice, item.price);
+                const codFee = angka(item.codFee);
+                const codPpn = angka(
+                    item.codFeePpn,
+                    item.codPpn,
+                    item.codFeeVat,
+                    item.codVat,
+                    item.codFeeTax,
+                    item.codTax,
+                ) ?? (codFee === null ? null : Math.ceil(codFee * 11 / 100));
+                return {
+                    base,
+                    discount,
+                    extra,
+                    discountPercent,
+                    extraPercent,
+                    total,
+                    codFee,
+                    codPpn,
+                    eta: (cargo ? item.estimate_delivery_cargo : item.estimate_delivery) || item.estimatedDate ||
+                        '-'
+                };
+            }
 
-                $breakdown.find('[data-shipping-base]').text(formatRupiah(hargaNormal));
+            function tampilkanRincianPembayaran($estimate, layanan, isCod) {
+                const {
+                    base,
+                    discount,
+                    extra,
+                    discountPercent,
+                    extraPercent,
+                    total,
+                    codFee,
+                    codPpn
+                } = layanan;
+                const $breakdown = $estimate.find('[data-shipping-breakdown]');
+                $breakdown.find('[data-shipping-base]').text(formatRupiah(base ?? total));
                 $breakdown.find('[data-shipping-estimate-value]').text(formatRupiah(total));
-
-                $breakdown.find('[data-shipping-discount-label]').text(
-                    (persentaseDiskon ? persentaseDiskon + '% ' : '') + 'Diskon Pengiriman'
-                );
-                $breakdown.find('[data-shipping-discount]').text('-' + formatRupiah(diskon));
-                $breakdown.find('[data-shipping-breakdown-row="discount"]')
-                    .toggleClass('d-none', diskon <= 0);
-
-                $breakdown.find('[data-shipping-extra-discount-label]').text(
-                    (persentaseTambahan ? persentaseTambahan + '% ' : '') + 'Extra Discount'
-                );
-                $breakdown.find('[data-shipping-extra-discount]').text('-' + formatRupiah(diskonTambahan));
-                $breakdown.find('[data-shipping-breakdown-row="extra-discount"]')
-                    .toggleClass('d-none', diskonTambahan <= 0);
-
-                var totalHemat = Math.max(0, diskon + diskonTambahan);
+                $breakdown.find('[data-shipping-discount-label]').text((discountPercent ? discountPercent + '% ' :
+                    '') + 'Diskon Pengiriman');
+                $breakdown.find('[data-shipping-discount]').text('-' + formatRupiah(discount));
+                $breakdown.find('[data-shipping-breakdown-row="discount"]').toggleClass('d-none', discount <= 0);
+                $breakdown.find('[data-shipping-extra-discount-label]').text((extraPercent ? extraPercent + '% ' :
+                    '') + 'Extra Discount');
+                $breakdown.find('[data-shipping-extra-discount]').text('-' + formatRupiah(extra));
+                $breakdown.find('[data-shipping-breakdown-row="extra-discount"]').toggleClass('d-none', extra <= 0);
+                const adjustment = total - ((base ?? total) - discount - extra);
+                $breakdown.find('[data-shipping-adjustment]').text((adjustment < 0 ? '-' : '+') + formatRupiah(Math
+                    .abs(adjustment)));
+                $breakdown.find('[data-shipping-breakdown-row="adjustment"]').toggleClass('d-none', Math.abs(
+                    adjustment) < 0.01);
+                // COD fee ditampilkan sebagai informasi, tidak dijumlahkan lagi tanpa kepastian kontrak API.
+                $breakdown.find('[data-shipping-cod-fee]').text(codFee === null ? 'Belum tersedia' : formatRupiah(
+                    codFee));
+                $breakdown.find('[data-shipping-breakdown-row="cod-fee"]').toggleClass('d-none', !isCod);
+                $breakdown.find('[data-shipping-cod-ppn]').text(codPpn === null ? 'Belum tersedia' : formatRupiah(
+                    codPpn));
+                $breakdown.find('[data-shipping-breakdown-row="cod-ppn"]')
+                    .toggleClass('d-none', !isCod || codPpn === null);
+                const totalHemat = Math.max(0, (base ?? total) - total);
                 $estimate.find('[data-shipping-saving-value]').text(formatRupiah(totalHemat));
                 $estimate.find('[data-shipping-saving-message]').toggleClass('d-none', totalHemat <= 0);
             }
@@ -1455,7 +1707,8 @@
                 var formattedValue;
 
                 if ($input.hasClass('weight-display')) {
-                    var normalizedValue = inputValue.replace(',', '.').replace(/[^\d.]/g, '');
+                    var normalizedValue = (inputValue.includes(',') ? inputValue.replace(/\./g, '').replace(',',
+                        '.') : inputValue).replace(/[^\d.]/g, '');
                     var decimalParts = normalizedValue.split('.');
                     normalizedValue = decimalParts.shift() + (decimalParts.length ? '.' + decimalParts.join('') :
                         '');
@@ -1500,10 +1753,72 @@
                 } [kode] || kode;
             }
 
+            // Kelompok ekspedisi berdasarkan key layanan API (bukan sekadar prefix).
+            const kelompokKurir = {
+                JNE: ['JNE', 'JNECargo'],
+                SiCepat: ['SiCepat', 'SiCepatCargo'],
+                SAP: ['SAP', 'SAPLite', 'SapCargo'],
+                iDexpress: ['iDexpress', 'iDexpressCargo'],
+                JT: ['JT', 'JTEco'],
+                lion: ['lion'],
+                anteraja: ['anteraja'],
+                pos: ['pos'],
+                spx: ['spx']
+            };
+
             function kodeDasarKurir(kode) {
-                if (/^sicepat/i.test(kode)) return 'SiCepat';
-                if (/^idexpress/i.test(kode)) return 'iDexpress';
-                return kode === 'Sap' ? 'SAP' : kode;
+                const key = String(kode || '').trim().toLowerCase();
+                if (/^(jnt|j&t)(?:\s*express)?$/i.test(key)) return 'JT';
+                return Object.keys(kelompokKurir).find(courier =>
+                    kelompokKurir[courier].some(service => service.toLowerCase() === key)) || kode;
+            }
+
+            function alasanLayanan(kode, item, weight, payment, isDangerous, tarif) {
+                if (!item) return 'Tidak ada data dari API';
+                if (item.unsupported === true) return 'Wilayah/layanan tidak tersedia';
+                if (item.unsupportedPickup === true || item.unsupportedOriginSicepat === true || item
+                    .unsupportedOriginSpx === true) return 'Pickup tidak tersedia';
+                if (isDangerous && !['SiCepat', 'iDexpress'].includes(kodeDasarKurir(kode)))
+                return 'Full darat tidak tersedia';
+                if (!['cod', 'non_cod'].includes(payment)) return 'Pilih pembayaran dahulu';
+                if (payment === 'cod') {
+                    if (item.unsupported_cod === true || item.coverage_cod === false) return 'Tidak mendukung COD';
+                    // Kebijakan aman: flag COD hilang tidak otomatis dianggap mendukung.
+                    if (item.unsupported_cod !== false && item.coverage_cod !== true)
+                    return 'COD belum terverifikasi';
+                }
+                const minimumWeightCargo = Number(item.minimumWeightCargo);
+                if (Number.isFinite(minimumWeightCargo) && minimumWeightCargo > weight) {
+                    return 'Minimal ' + minimumWeightCargo + ' kg';
+                }
+                if (!Number.isFinite(tarif.total) || tarif.total <= 0) return 'Tarif tidak tersedia';
+                return '';
+            }
+
+            function kelompokkanLayanan(data, weight, payment, isDangerous) {
+                const hasil = {};
+                Object.keys(kelompokKurir).forEach(kurir => {
+                    hasil[kurir] = [];
+                });
+                Object.entries(data || {}).forEach(([kode, item]) => {
+                    if (!item || typeof item !== 'object') return;
+                    const kurir = kodeDasarKurir(kode);
+                    if (!Object.prototype.hasOwnProperty.call(hasil, kurir)) return;
+                    const tarif = normalisasiTarif(kode, item);
+                    const reason = alasanLayanan(kode, item, weight, payment, isDangerous, tarif);
+                    hasil[kurir].push({
+                        value: kode,
+                        label: namaLayanan(kode),
+                        ...tarif,
+                        reason,
+                        available: !reason
+                    });
+                });
+                Object.entries(hasil).forEach(([kurir, daftar]) => {
+                    daftar.sort((a, b) => Number(b.value.toLowerCase() === kurir.toLowerCase()) - Number(a
+                        .value.toLowerCase() === kurir.toLowerCase()));
+                });
+                return hasil;
             }
 
             function ambilDataEkspedisi(data, kode) {
@@ -1511,6 +1826,9 @@
                 if (data[kode]) return data[kode];
                 if (kode === 'SAP' && data.Sap) return data.Sap;
                 if (kode === 'Sap' && data.SAP) return data.SAP;
+                if (kode === 'JT') {
+                    return data.JNT || data['J&T'] || data['J&T Express'] || data['JNT Express'] || null;
+                }
                 return null;
             }
 
@@ -1526,7 +1844,11 @@
                     iDexpress: 'Reguler',
                     iDexpressCargo: 'ID Express Cargo',
                     JT: 'Reguler',
-                    JTEco: 'J&T Economy'
+                    JTEco: 'J&T Economy',
+                    lion: 'Reguler',
+                    anteraja: 'Reguler',
+                    pos: 'Reguler',
+                    spx: 'Reguler'
                 } [kode] || kode;
             }
 
@@ -1538,7 +1860,7 @@
                 return $.trim($card.find('input[name$="[' + namaField + ']"]').val() || '');
             }
 
-            function cariWilayahTujuan(card, selesai) {
+            function cariWilayahTujuan(card, selesai, masihAktif = () => true) {
                 var $card = $(card);
                 var $estimate = $card.find('[data-shipping-estimate]');
                 var destinationId = $card.find('.destination-id').val();
@@ -1562,7 +1884,7 @@
                 }
 
                 $estimate.data('wilayah-request', true);
-                $.ajax({
+                const request = $.ajax({
                     url: "{{ route('api.mengantar.cariAlamat') }}",
                     type: 'GET',
                     dataType: 'json',
@@ -1573,6 +1895,7 @@
                         keyword: keyword
                     },
                     success: function(response) {
+                        if (!masihAktif()) return;
                         var hasil = $.isArray(response.data) ? response.data : [];
                         var provinsi = normalisasiWilayah(nilaiWilayah($card, 'receiver_province'));
                         var kota = normalisasiWilayah(nilaiWilayah($card, 'receiver_city'));
@@ -1580,7 +1903,7 @@
                         var desa = normalisasiWilayah(nilaiWilayah($card, 'receiver_subdistrict'));
                         var kodepos = normalisasiWilayah(nilaiWilayah($card, 'kodepos'));
 
-                        var cocok = hasil.find(function(item) {
+                        var cocok = hasil.filter(function(item) {
                             return (!provinsi || normalisasiWilayah(item.PROVINCE_NAME) ===
                                     provinsi) &&
                                 (!kota || normalisasiWilayah(item.CITY_NAME) === kota) &&
@@ -1590,11 +1913,8 @@
                                 (!kodepos || normalisasiWilayah(item.ZIP_CODE) === kodepos);
                         });
 
-                        if (!cocok && hasil.length === 1) {
-                            cocok = hasil[0];
-                        }
-
-                        var id = cocok && cocok._id ? cocok._id : null;
+                        // Jangan memilih wilayah berbeda hanya karena pencarian mengembalikan satu hasil.
+                        var id = cocok.length === 1 && cocok[0]._id ? cocok[0]._id : null;
                         if (id) {
                             $card.find('.destination-id').val(id);
                             $card.find('[data-destination-status]')
@@ -1606,62 +1926,170 @@
                         selesai(id);
                     },
                     error: function() {
-                        selesai(null);
+                        if (masihAktif()) selesai(null);
                     },
                     complete: function() {
-                        $estimate.removeData('wilayah-request');
+                        if (masihAktif()) $estimate.removeData('wilayah-request');
                     }
                 });
+                return request;
+            }
+
+            // Batalkan respons lama ketika alamat, berat, pembayaran atau kurir berubah.
+            function batalkanEstimasi(card) {
+                const $card = $(card);
+                const $estimate = $card.find('[data-shipping-estimate]');
+                $estimate.data('request-id', ($estimate.data('request-id') || 0) + 1);
+                $estimate.removeData('wilayah-request');
+                $card.data('shipping-valid', false).removeData('shipping-groups');
+                ['shipping-xhr', 'address-xhr'].forEach(key => {
+                    const xhr = $card.data(key);
+                    if (xhr && xhr.readyState !== 4) xhr.abort();
+                    $card.removeData(key);
+                });
+                kosongkanRincianPembayaran($estimate);
+                window.tampilkanLayananKurir($card, [], true);
+                perbaruiRingkasan();
+            }
+
+            function jadwalkanEstimasi(card, delay = 350) {
+                const $card = $(card);
+                clearTimeout($card.data('estimate-timeout'));
+                batalkanEstimasi($card);
+                $card.data('estimate-timeout', setTimeout(() => perbaruiEstimasiOngkosKirim($card), delay));
+            }
+
+            function perbaruiTarifLayanan(card) {
+                const $card = $(card);
+                const $estimate = $card.find('[data-shipping-estimate]');
+                const $value = $estimate.find('[data-shipping-estimate-value]');
+                const $message = $estimate.find('[data-shipping-estimate-message]');
+                const kurir = $card.find('.courier-select').val();
+                const service = $card.find('.courier-service-input').val();
+                const groups = $card.data('shipping-groups') || {};
+                const layanan = (groups[kurir] || []).find(item => item.value === service && item.available);
+                $card.data('shipping-valid', Boolean(layanan));
+                if (!layanan) {
+                    kosongkanRincianPembayaran($estimate);
+                    $value.text('Belum dihitung').removeClass('text-success text-danger').addClass('text-muted');
+                    $message.text(Object.values(groups).some(daftar => daftar.some(item => item.available)) ?
+                        'Silakan pilih ekspedisi dan layanan yang tersedia.' :
+                        'Tidak ada layanan yang memenuhi syarat pengiriman.');
+                    perbaruiRingkasan();
+                    return;
+                }
+                const isCod = $card.find('.payment-radio:checked').val() === 'cod';
+                tampilkanRincianPembayaran($estimate, layanan, isCod);
+                $value.removeClass('text-muted text-danger').addClass('text-success');
+                $message.text(namaKurir(kurir) + ' - ' + layanan.label + '. Estimasi: ' + layanan.eta +
+                    (isCod ? '. Biaya COD ditampilkan sebagai informasi API.' : ''));
+                perbaruiRingkasan();
+            }
+
+            function tampilkanHasilEkspedisi(card, data, weight, payment, isDangerous) {
+                const $card = $(card);
+                const $courier = $card.find('.courier-select');
+                const pilihanSaatIni = $card.data('courier-requested') ?? ($courier.val() || '');
+                $card.removeData('courier-requested');
+                const logos = $card.data('courier-logos') || {};
+                const groups = kelompokkanLayanan(data, weight, payment, isDangerous);
+                $card.data('shipping-groups', groups);
+                $courier.empty().append(new Option('Pilih kurir', ''));
+                // Hanya tampilkan ekspedisi yang mempunyai minimal satu layanan valid.
+                Object.entries(groups).forEach(([kode, daftar]) => {
+                    const tersedia = daftar.filter(item => item.available);
+                    if (!tersedia.length) return;
+
+                    const label = namaKurir(kode);
+                    const harga = Math.min(...tersedia.map(item => item.total));
+                    const text = label + ' - mulai ' + formatRupiah(harga);
+                    const $option = $('<option>', {
+                            value: kode,
+                            text: text
+                        })
+                        .attr('data-courier-label', label);
+                    if (logos[kode]) $option.attr('data-logo', logos[kode]);
+                    $courier.append($option);
+                });
+                const kurirValid = kode => (groups[kode] || []).some(item => item.available);
+                let pilihan = kurirValid(pilihanSaatIni) ? pilihanSaatIni : '';
+                if (!pilihan && !pilihanSaatIni && $card.data('courier-auto-select') !== false) {
+                    pilihan = Object.keys(groups).find(kurirValid) || '';
+                }
+                $courier.val(pilihan);
+                if (!pilihan) $card.find('.courier-service-input').val('');
+                // Observer akan menyelaraskan tombol ekspedisi; tidak memicu change berulang.
+                window.tampilkanLayananKurir($card, groups[pilihan] || []);
+                if (pilihan) simpanPilihanKurir($card);
+                perbaruiTarifLayanan($card);
+                if (pilihanSaatIni && !pilihan) {
+                    $card.find('[data-shipping-estimate-message]').text(
+                        'Ekspedisi sebelumnya tidak tersedia untuk kondisi pengiriman ini. Pilih ekspedisi lain.'
+                        );
+                }
             }
 
             function perbaruiEstimasiOngkosKirim(card) {
-                var $card = $(card);
-                var $estimate = $card.find('[data-shipping-estimate]');
-                var $value = $estimate.find('[data-shipping-estimate-value]');
-                var $message = $estimate.find('[data-shipping-estimate-message]');
-                var destinationId = $card.find('.destination-id').val();
-                var weightKg = Number($card.find('input[name$="[weight]"]').val());
-                var courier = $card.find('.courier-select').val();
-                var isDangerous = $card.find('input[name$="[dangerous_goods]"]').is(':checked');
-
+                const $card = $(card);
+                if ($card.hasClass('is-removed')) return;
+                clearTimeout($card.data('estimate-timeout'));
+                batalkanEstimasi($card);
+                const $estimate = $card.find('[data-shipping-estimate]');
+                const $value = $estimate.find('[data-shipping-estimate-value]');
+                const $message = $estimate.find('[data-shipping-estimate-message]');
+                const requestId = $estimate.data('request-id');
+                const masihAktif = () => requestId === $estimate.data('request-id') && !$card.hasClass(
+                'is-removed');
+                const destinationId = $card.find('.destination-id').val();
+                const weightKg = Number($card.find('input[name$="[weight]"]').val());
+                const payment = $card.find('.payment-radio:checked').val() || '';
+                const isDangerous = $card.find('.dangerous-goods-toggle').is(':checked');
                 if (!destinationId) {
-                    if ($estimate.data('wilayah-request')) return;
-
-                    kosongkanRincianPembayaran($estimate);
-                    $value.text('Mencari wilayah...').removeClass('text-success').addClass('text-muted');
+                    $value.text('Mencari wilayah...');
                     $message.text('Mencocokkan alamat penerima dengan wilayah Mengantar...');
-                    cariWilayahTujuan($card, function(id) {
+                    const xhr = cariWilayahTujuan($card, function(id) {
+                        if (!masihAktif()) return;
                         if (id) {
                             perbaruiEstimasiOngkosKirim($card);
                             return;
                         }
-
-                        $value.text('Belum dihitung').removeClass('text-success').addClass('text-muted');
+                        $card.find('[data-destination-status]').text(
+                            'Wilayah belum terverifikasi. Periksa alamat.').removeClass(
+                            'text-success text-muted').addClass('text-danger');
+                        $value.text('Belum dihitung');
                         $message.text(
-                            'Wilayah tujuan belum ditemukan. Periksa provinsi, kota, kecamatan, desa, dan kode pos.'
-                        );
-                    });
+                            'Wilayah tujuan belum ditemukan atau hasil pencarian ambigu. Periksa alamat.'
+                            );
+                    }, masihAktif);
+                    if (xhr) $card.data('address-xhr', xhr);
                     return;
                 }
-
-                if (!weightKg || weightKg <= 0) {
-                    kosongkanRincianPembayaran($estimate);
-                    $value.text('Belum dihitung').removeClass('text-success').addClass('text-muted');
-                    $message.text('Masukkan berat paket untuk memuat pilihan ekspedisi dari Mengantar.');
+                $card.find('[data-destination-status]').text('Wilayah tujuan terhubung ke Mengantar.').removeClass(
+                    'text-danger text-muted').addClass('text-success');
+                if (!Number.isFinite(weightKg) || weightKg <= 0) {
+                    $value.text('Belum dihitung');
+                    $message.text('Masukkan berat paket yang valid.');
                     return;
                 }
-
-                var requestId = ($estimate.data('request-id') || 0) + 1;
-                $estimate.data('request-id', requestId);
-                $value.text('Menghitung...').removeClass('text-success').addClass('text-muted');
-                $message.text(isDangerous ?
-                    'Mengambil tarif full darat dari Mengantar...' :
+                if (!['cod', 'non_cod'].includes(payment)) {
+                    $message.text('Pilih metode pembayaran terlebih dahulu.');
+                    return;
+                }
+                const requestWeight = Math.max(weightKg, 1);
+                // Pertahankan kontrak route lama: destination_id dan weight.
+                const cacheKey = destinationId + '|' + requestWeight;
+                const cache = $card.data('shipping-cache');
+                $value.text('Menghitung...').removeClass('text-success text-danger').addClass('text-muted');
+                $message.text(isDangerous ? 'Mengambil tarif full darat dari Mengantar...' :
                     'Mengambil tarif dari Mengantar...');
-                if (window.tampilkanLayananKurir) {
-                    window.tampilkanLayananKurir($card, []);
+                const selesai = data => {
+                    if (masihAktif()) tampilkanHasilEkspedisi($card, data, weightKg, payment, isDangerous);
+                };
+                if (cache && cache.key === cacheKey && Date.now() - cache.time < 60000) {
+                    selesai(cache.data);
+                    return;
                 }
-
-                $.ajax({
+                const xhr = $.ajax({
                     url: "{{ route('api.mengantar.ekspedisi') }}",
                     type: 'GET',
                     dataType: 'json',
@@ -1670,171 +2098,80 @@
                     },
                     data: {
                         destination_id: destinationId,
-                        weight: Math.max(weightKg, 1)
+                        weight: requestWeight
                     },
                     success: function(response) {
-                        if (requestId !== $estimate.data('request-id')) return;
-
-                        var layanan = ambilDataEkspedisi(response.data, courier);
-                        var isCod = $card.find('.payment-radio:checked').val() === 'cod';
-                        var pilihanKurir = [];
-                        var indeksKurir = {};
-                        Object.entries(response.data || {}).forEach(function(entry) {
-                            var kodeResponse = entry[0];
-                            var item = entry[1];
-                            var kodeKurir = kodeDasarKurir(kodeResponse);
-
-                            if (isDangerous && !['SiCepat', 'iDexpress'].includes(kodeKurir)) {
-                                return;
-                            }
-
-                            if (!isDangerous && /(Cargo|Eco|Lite)$/i.test(kodeResponse)) {
-                                return;
-                            }
-
-                            if (!item || item.unsupported || (isCod && item.unsupported_cod)) {
-                                return;
-                            }
-
-                            var indeks = indeksKurir[kodeKurir];
-                            if (indeks === undefined) {
-                                indeksKurir[kodeKurir] = pilihanKurir.length;
-                                pilihanKurir.push([kodeKurir, item, kodeResponse]);
-                            } else if (kodeResponse === kodeKurir) {
-                                pilihanKurir[indeks] = [kodeKurir, item, kodeResponse];
-                            }
+                        if (!masihAktif()) return;
+                        if (!response || response.success === false || !response.data || typeof response
+                            .data !== 'object' || Array.isArray(response.data)) {
+                            $value.text('Gagal dihitung');
+                            $message.text(response?.message || 'Response tarif Mengantar tidak valid.');
+                            return;
+                        }
+                        $card.data('shipping-cache', {
+                            key: cacheKey,
+                            data: response.data,
+                            time: Date.now()
                         });
-                        var $courier = $card.find('.courier-select');
-
-                        var pilihanSaatIni = courier;
-                        $courier.empty().append('<option value="">Pilih kurir</option>');
-                        pilihanKurir.forEach(function(entry) {
-                            var kode = entry[0];
-                            var item = entry[1];
-                            var tarif = item.estimatedSpecialPrice ?? item.estimatedPrice ??
-                                item.price;
-                            var label = namaKurir(kode) + (tarif !== undefined && tarif !==
-                                null ?
-                                ' - ' + formatRupiah(tarif) : '');
-                            $('<option>', {
-                                value: kode,
-                                text: label,
-                                selected: kode === pilihanSaatIni
-                            }).appendTo($courier);
-                        });
-
-                        if (!$courier.val() && pilihanKurir.length) {
-                            $courier.val(pilihanKurir[0][0] === 'Sap' ? 'SAP' : pilihanKurir[0][0]);
-                        }
-
-                        if ($courier.val() !== courier) {
-                            perbaruiEstimasiOngkosKirim($card);
-                            return;
-                        }
-
-                        if (!courier) {
-                            if (window.tampilkanLayananKurir) {
-                                window.tampilkanLayananKurir($card, []);
-                            }
-                            kosongkanRincianPembayaran($estimate);
-                            $value.text('Tidak tersedia').removeClass('text-success').addClass(
-                                'text-muted');
-                            $message.text(isDangerous ?
-                                'Mengantar belum mengembalikan ekspedisi full darat yang tersedia untuk tujuan ini.' :
-                                'Mengantar belum mengembalikan ekspedisi untuk tujuan ini.');
-                            return;
-                        }
-
-                        layanan = ambilDataEkspedisi(response.data, courier);
-                        if (!layanan && isDangerous) {
-                            var pilihanKurirAktif = pilihanKurir.find(function(entry) {
-                                return entry[0] === courier;
-                            });
-                            layanan = pilihanKurirAktif ? pilihanKurirAktif[1] : null;
-                        }
-                        var awalanKurir = String(courier || '').toLowerCase();
-                        var opsiLayanan = Object.entries(response.data || {})
-                            .filter(function(entry) {
-                                var kodeLayanan = entry[0];
-                                var itemLayanan = entry[1];
-
-                                return kodeLayanan.toLowerCase() !== awalanKurir &&
-                                    kodeLayanan.toLowerCase().indexOf(awalanKurir) === 0 &&
-                                    itemLayanan && !itemLayanan.unsupported &&
-                                    !(isCod && itemLayanan.unsupported_cod);
-                            })
-                            .map(function(entry) {
-                                return {
-                                    value: entry[0],
-                                    label: namaLayanan(entry[0])
-                                };
-                            });
-
-                        if (window.tampilkanLayananKurir) {
-                            window.tampilkanLayananKurir($card, opsiLayanan);
-                        }
-
-                        if (!layanan || layanan.unsupported || (isCod && layanan.unsupported_cod)) {
-                            kosongkanRincianPembayaran($estimate);
-                            $value.text('Tidak tersedia').removeClass('text-success').addClass(
-                                'text-muted');
-                            $message.text(
-                                'Layanan ini tidak tersedia untuk wilayah tujuan atau metode COD.');
-                            return;
-                        }
-
-                        var harga = layanan.estimatedSpecialPrice ?? layanan.estimatedPrice ?? layanan
-                            .price;
-                        if (harga === undefined || harga === null) {
-                            kosongkanRincianPembayaran($estimate);
-                            $value.text('Tidak tersedia').removeClass('text-success').addClass(
-                                'text-muted');
-                            $message.text('Mengantar tidak mengembalikan tarif untuk kurir ini.');
-                            return;
-                        }
-
-                        tampilkanRincianPembayaran($estimate, layanan);
-                        $value.text(formatRupiah(harga)).removeClass('text-muted').addClass(
-                            'text-success');
-                        $message.text(
-                            'Estimasi setelah diskon. Perkiraan waktu: ' + (layanan.estimatedDate ||
-                                '-')
-                        );
+                        selesai(response.data);
                     },
-                    error: function(xhr) {
-                        if (requestId !== $estimate.data('request-id')) return;
-                        if (window.tampilkanLayananKurir) {
-                            window.tampilkanLayananKurir($card, []);
-                        }
-                        kosongkanRincianPembayaran($estimate);
-                        $value.text('Gagal dihitung').removeClass('text-success').addClass(
+                    error: function(xhr, status) {
+                        if (!masihAktif() || status === 'abort') return;
+                        $value.text('Gagal dihitung').removeClass('text-success text-muted').addClass(
                             'text-danger');
-                        $message.text(
-                            (xhr.responseJSON && xhr.responseJSON.message) ||
-                            'Gagal mengambil ongkos kirim dari Mengantar.'
-                        );
+                        $message.text(xhr.responseJSON?.message ||
+                            'Gagal mengambil ongkos kirim dari Mengantar.');
                     }
                 });
+                $card.data('shipping-xhr', xhr);
+            }
+
+            function kesalahanVerifikasi(card) {
+                const $card = $(card);
+                const field = key => $card.find('[name$="[' + key + ']"]').val();
+                if (!String(field('receiver_name') || '').trim()) return 'Nama penerima belum diisi.';
+                if (!String(field('receiver_phone') || '').trim()) return 'Nomor HP penerima belum diisi.';
+                if (!String(field('receiver_address') || '').trim()) return 'Alamat lengkap belum diisi.';
+                if (!$card.find('.destination-id').val()) return 'Wilayah tujuan belum terverifikasi.';
+                if (!Number.isFinite(Number(field('weight'))) || Number(field('weight')) <= 0)
+                return 'Berat paket tidak valid.';
+                if (!Number.isInteger(Number(field('quantity'))) || Number(field('quantity')) < 1)
+                return 'Jumlah produk tidak valid.';
+                const payment = $card.find('.payment-radio:checked').val();
+                if (!['cod', 'non_cod'].includes(payment)) return 'Pilih metode pembayaran.';
+                const amountField = payment === 'cod' ? 'cod_value' : 'goods_value';
+                const amountLabel = payment === 'cod' ? 'Nilai COD' : 'Nilai barang';
+                if (field(amountField) === '' || field(amountField) == null || !Number.isFinite(Number(field(
+                        amountField))) || Number(field(amountField)) <= 0) return amountLabel + ' belum valid.';
+                if (!$card.data('shipping-valid')) return 'Pilih ekspedisi dan layanan dengan tarif yang tersedia.';
+                const kurir = $card.find('.courier-select').val();
+                const service = $card.find('.courier-service-input').val();
+                const groups = $card.data('shipping-groups') || {};
+                if (!(groups[kurir] || []).some(item => item.value === service && item.available))
+                return 'Layanan ekspedisi belum valid.';
+                return '';
             }
 
             function statusVerifikasi(card, isVerified) {
-                var $card = $(card);
-                isVerified = !!isVerified;
+                const $card = $(card);
+                const error = isVerified ? kesalahanVerifikasi($card) : '';
+                isVerified = Boolean(isVerified && !error);
+                $card.find('.verified-checkbox').prop('checked', isVerified);
                 $card.toggleClass('is-verified', isVerified);
+                // Hanya field pesanan dikunci. Status tombol layanan dihitung ulang sesuai ketersediaan.
                 $card.find('.order-fields :input').prop('disabled', isVerified);
-                $card.find('.verification-title').text(
-                    isVerified ? 'Pesanan sudah diverifikasi' : 'Tandai sudah diverifikasi'
-                );
-                $card.find('.verification-description').text(
-                    isVerified ? 'Field terkunci dan siap diproses.' :
-                    'Pastikan seluruh data pesanan sudah sesuai.'
-                );
-                $card.find('.verification-status').text(
-                    isVerified ? 'Terverifikasi' : 'Belum diverifikasi'
-                );
-                if (!isVerified) {
-                    kolompembayaran($card);
-                }
+                $card.find('.dangerous-goods-toggle').prop('disabled', true);
+                if (!isVerified) kolompembayaran($card);
+                const groups = $card.data('shipping-groups') || {};
+                const kurir = $card.find('.courier-select').val();
+                window.tampilkanLayananKurir($card, groups[kurir] || [], true);
+                $card.find('.verification-title').text(isVerified ? 'Pesanan sudah diverifikasi' :
+                    'Tandai sudah diverifikasi');
+                $card.find('.verification-description').text(error || (isVerified ?
+                    'Field terkunci dan siap diproses.' : 'Pastikan seluruh data pesanan sudah sesuai.'));
+                $card.find('.verification-status').text(isVerified ? 'Terverifikasi' : 'Belum diverifikasi');
+                perbaruiRingkasan();
+                return error;
             }
 
             function perbaruiStatusVerifikasiSemua() {
@@ -1850,8 +2187,9 @@
 
             $('.order-card:not(.is-removed)').each(function() {
                 var $card = $(this);
-                var isVerified = $card.find('.verified-checkbox').prop('checked');
-                statusVerifikasi($card, isVerified);
+                inisialisasiPilihanKurir($card);
+                // Tarif harus dimuat ulang sebelum verifikasi setelah reload/validasi gagal.
+                statusVerifikasi($card, false);
                 kolompembayaran($card);
                 perbaruiEstimasiOngkosKirim($card);
             });
@@ -1867,10 +2205,7 @@
                 perbaruiRingkasan();
 
                 if ($input.hasClass('weight-display')) {
-                    clearTimeout($(card).data('estimate-timeout'));
-                    $(card).data('estimate-timeout', setTimeout(function() {
-                        perbaruiEstimasiOngkosKirim(card);
-                    }, 350));
+                    jadwalkanEstimasi(card);
                 }
             });
             $form.on('blur', '.weight-display', function() {
@@ -1886,6 +2221,7 @@
             });
             $form.on('change', '.payment-radio', function() {
                 var card = $(this).closest('.order-card');
+                sinkronkanKurirDenganPembayaran(card);
                 kolompembayaran(card);
                 perbaruiEstimasiOngkosKirim(card);
             });
@@ -1902,10 +2238,11 @@
 
             $form.on('input change', '.courier-select, input[name$="[weight]"], .destination-id', function() {
                 var card = $(this).closest('.order-card');
-                clearTimeout($(card).data('estimate-timeout'));
-                $(card).data('estimate-timeout', setTimeout(function() {
-                    perbaruiEstimasiOngkosKirim(card);
-                }, 350));
+                if ($(this).hasClass('courier-select')) {
+                    $(card).removeData('courier-requested');
+                    simpanPilihanKurir(card);
+                }
+                jadwalkanEstimasi(card);
             });
 
             $form.on('input change',
@@ -1913,43 +2250,67 @@
                 function() {
                     var card = $(this).closest('.order-card');
                     $(card).find('.destination-id').val('');
-                    clearTimeout($(card).data('estimate-timeout'));
-                    $(card).data('estimate-timeout', setTimeout(function() {
-                        perbaruiEstimasiOngkosKirim(card);
-                    }, 500));
+                    $(card).find('[data-destination-status]').text('Mencari ulang wilayah tujuan...')
+                        .removeClass('text-success text-danger').addClass('text-muted');
+                    jadwalkanEstimasi(card, 500);
                 }
             );
 
+            $form.on('change', '.courier-service-input', function() {
+                perbaruiTarifLayanan($(this).closest('.order-card'));
+            });
+
             $form.on('change', '.verified-checkbox', function() {
                 var $card = $(this).closest('.order-card');
-                statusVerifikasi($card, $(this).prop('checked'));
+                const error = statusVerifikasi($card, $(this).prop('checked'));
+                if (error) Swal.fire('Belum bisa diverifikasi', error, 'warning');
                 perbaruiStatusVerifikasiSemua();
             });
 
             $form.on('change', '#verifyAllOrders', function() {
-                var isVerified = $(this).prop('checked');
+                const isVerified = $(this).prop('checked');
+                let gagal = 0;
                 $('.order-card:not(.is-removed)').each(function() {
-                    var $card = $(this);
-                    $card.find('.verified-checkbox').prop('checked', isVerified);
-                    statusVerifikasi($card, isVerified);
+                    if (statusVerifikasi($(this), isVerified)) gagal++;
                 });
                 perbaruiStatusVerifikasiSemua();
+                if (gagal) Swal.fire('Verifikasi belum lengkap', gagal +
+                    ' pesanan masih memiliki data pengiriman yang belum valid.', 'warning');
             });
 
             $form.on('click', '.remove-order', function() {
                 var $card = $(this).closest('.order-card');
-                $card.addClass('is-removed').find(':input').prop('disabled', true);
+                clearTimeout($card.data('estimate-timeout'));
+                $card.addClass('is-removed');
+                batalkanEstimasi($card);
+                $card.find(':input').prop('disabled', true);
                 perbaruiRingkasan();
                 perbaruiStatusVerifikasiSemua();
             });
 
-            $form.on('submit', function() {
-                $('.order-card.is-verified:not(.is-removed)').each(function() {
-                    $(this).find('.order-fields :input').prop('disabled', false);
+            $form.on('submit', function(e) {
+                const $activeCards = $('.order-card:not(.is-removed)');
+                let pesan = $activeCards.length ? '' : 'Tidak ada pesanan aktif.';
+                $activeCards.each(function() {
+                    const $card = $(this);
+                    const error = kesalahanVerifikasi($card);
+                    if (!pesan && (!$card.hasClass('is-verified') || error)) {
+                        pesan = error || 'Verifikasi semua pesanan sebelum membuat resi.';
+                    }
                 });
-
-                $('#submitMengantar')
-                    .prop('disabled', true)
+                if (pesan) {
+                    e.preventDefault();
+                    Swal.fire('Pengajuan belum siap', pesan, 'warning');
+                    return;
+                }
+                // Field disabled tidak dikirim oleh browser. Buka untuk submit saja.
+                $activeCards.each(function() {
+                    const $card = $(this);
+                    $card.find('.order-fields :input').prop('disabled', false);
+                    $card.find('.dangerous-goods-toggle').prop('disabled', true);
+                    kolompembayaran($card);
+                });
+                $('#submitMengantar').prop('disabled', true)
                     .html('<span class="spinner-border spinner-border-sm me-1"></span>Mengirim...');
             });
 

@@ -169,7 +169,7 @@ class MetaController extends Controller
             ->values();
 
         $orders = Pesanan::query()
-            ->with(['customer_address', 'pesanan_per_produk'])
+            ->with(['customer_address', 'pesanan_per_produk', 'bukti_pembayaran'])
             ->where('platform', 'meta')
             ->where('status', 'proses')
             ->whereNull('no_resi')
@@ -177,6 +177,8 @@ class MetaController extends Controller
             ->whereHas('pesanan_per_produk', fn ($query) => $query->whereNotNull('editor_id'))
             ->when($orderNumbers->isNotEmpty(), fn ($query) => $query->whereIn('no_pesanan', $orderNumbers))
             ->get();
+
+        // dd($orders->toArray());
 
         $pickupAddress = null;
         try {
