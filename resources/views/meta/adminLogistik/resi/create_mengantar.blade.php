@@ -75,7 +75,7 @@
                 </div>
             </div>
         @else
-            <form method="POST" action="{{ route('meta.mengantar.store') }}" id="mengantarForm">
+            <form method="POST" action="{{ route('meta.mengantar.store') }}" id="mengantarForm" novalidate>
                 @csrf
 
                 <div class="row g-3">
@@ -1128,7 +1128,7 @@
 
                 // Reset status aktif seluruh pilihan layanan
                 $options.find('.courier-service-option').removeClass('active').attr('aria-pressed',
-                'false');
+                    'false');
 
                 // Aktifkan layanan yang dipilih
                 $button.addClass('active').attr('aria-pressed', 'true');
@@ -1492,24 +1492,39 @@
             }
 
             if (!form.length) return;
-            // Perbarui ringkasan (berat dan jumlah item tanpa reload)
+            // Perbarui ringkasan pengiriman
             function perbaruiRingkasan() {
-                var activeCards = $('.order-card').not('.is-removed');
-                var items = 0;
-                var weight = 0;
+                const $activeCards = $('.order-card:not(.is-removed)');
+                let totalItems = 0;
+                let totalWeight = 0;
 
-                activeCards.each(function() {
-                    items += Number($(this).find('input[name$="[quantity]"]').val()) || 0;
-                    weight += Number($(this).find('input[name$="[weight]"]').val()) || 0;
+                // Ambil pesanan yang sudah diverifikasi
+                const $verifiedCards = $activeCards.filter(function() {
+                    const $card = $(this);
+                    return $card.find('.verified-checkbox').is(':checked') &&
+                        $card.hasClass('is-verified') &&
+                        $card.data('shipping-valid') === true;
                 });
 
-                $('#summaryOrders').text(activeCards.length);
-                $('#activeOrderBadge').text(activeCards.length + ' pesanan');
-                $('#summaryItems').text(items);
-                $('#summaryWeight').text(weight.toLocaleString('id-ID'));
-                $('#submitMengantar').prop('disabled', activeCards.length === 0 ||
-                    activeCards.toArray().some(card => !$(card).hasClass('is-verified') || !$(card).data(
-                        'shipping-valid')));
+                // Hitung jumlah produk dan berat pesanan terverifikasi
+                $verifiedCards.each(function() {
+                    const $card = $(this);
+                    totalItems += Number($card.find('input[name$="[quantity]"]').val()) || 0;
+                    totalWeight += Number($card.find('input[name$="[weight]"]').val()) || 0;
+                });
+
+                // Perbarui ringkasan pengiriman
+                $('#summaryOrders').text($verifiedCards.length);
+                $('#activeOrderBadge').text($activeCards.length + ' pesanan');
+                $('#summaryItems').text(totalItems);
+                $('#summaryWeight').text(totalWeight.toLocaleString('id-ID'));
+
+                // Aktifkan tombol jika minimal satu pesanan sudah diverifikasi
+                $('#submitMengantar').prop('disabled',
+                    $verifiedCards.length === 0 ||
+                    Boolean($('#mengantarForm').data('sending')) ||
+                    Boolean($('#mengantarForm').data('submitted'))
+                );
             }
 
             // Menagtur tampilan Field jenis pembayaran
@@ -1610,7 +1625,7 @@
                 $breakdown.find('[data-shipping-base], [data-shipping-estimate-value]').text('Belum dihitung');
                 $breakdown.find(
                     '[data-shipping-breakdown-row="discount"], [data-shipping-breakdown-row="extra-discount"], [data-shipping-breakdown-row="adjustment"], [data-shipping-breakdown-row="cod-fee"], [data-shipping-breakdown-row="cod-ppn"]'
-                    ).addClass('d-none');
+                ).addClass('d-none');
                 $estimate.find('[data-shipping-saving-message]').addClass('d-none');
             }
 
@@ -1779,13 +1794,13 @@
                 if (item.unsupportedPickup === true || item.unsupportedOriginSicepat === true || item
                     .unsupportedOriginSpx === true) return 'Pickup tidak tersedia';
                 if (isDangerous && !['SiCepat', 'iDexpress'].includes(kodeDasarKurir(kode)))
-                return 'Full darat tidak tersedia';
+                    return 'Full darat tidak tersedia';
                 if (!['cod', 'non_cod'].includes(payment)) return 'Pilih pembayaran dahulu';
                 if (payment === 'cod') {
                     if (item.unsupported_cod === true || item.coverage_cod === false) return 'Tidak mendukung COD';
                     // Kebijakan aman: flag COD hilang tidak otomatis dianggap mendukung.
                     if (item.unsupported_cod !== false && item.coverage_cod !== true)
-                    return 'COD belum terverifikasi';
+                        return 'COD belum terverifikasi';
                 }
                 const minimumWeightCargo = Number(item.minimumWeightCargo);
                 if (Number.isFinite(minimumWeightCargo) && minimumWeightCargo > weight) {
@@ -2025,7 +2040,7 @@
                 if (pilihanSaatIni && !pilihan) {
                     $card.find('[data-shipping-estimate-message]').text(
                         'Ekspedisi sebelumnya tidak tersedia untuk kondisi pengiriman ini. Pilih ekspedisi lain.'
-                        );
+                    );
                 }
             }
 
@@ -2039,7 +2054,7 @@
                 const $message = $estimate.find('[data-shipping-estimate-message]');
                 const requestId = $estimate.data('request-id');
                 const masihAktif = () => requestId === $estimate.data('request-id') && !$card.hasClass(
-                'is-removed');
+                    'is-removed');
                 const destinationId = $card.find('.destination-id').val();
                 const weightKg = Number($card.find('input[name$="[weight]"]').val());
                 const payment = $card.find('.payment-radio:checked').val() || '';
@@ -2059,7 +2074,7 @@
                         $value.text('Belum dihitung');
                         $message.text(
                             'Wilayah tujuan belum ditemukan atau hasil pencarian ambigu. Periksa alamat.'
-                            );
+                        );
                     }, masihAktif);
                     if (xhr) $card.data('address-xhr', xhr);
                     return;
@@ -2134,22 +2149,35 @@
                 if (!String(field('receiver_address') || '').trim()) return 'Alamat lengkap belum diisi.';
                 if (!$card.find('.destination-id').val()) return 'Wilayah tujuan belum terverifikasi.';
                 if (!Number.isFinite(Number(field('weight'))) || Number(field('weight')) <= 0)
-                return 'Berat paket tidak valid.';
+                    return 'Berat paket tidak valid.';
                 if (!Number.isInteger(Number(field('quantity'))) || Number(field('quantity')) < 1)
-                return 'Jumlah produk tidak valid.';
+                    return 'Jumlah produk tidak valid.';
                 const payment = $card.find('.payment-radio:checked').val();
                 if (!['cod', 'non_cod'].includes(payment)) return 'Pilih metode pembayaran.';
                 const amountField = payment === 'cod' ? 'cod_value' : 'goods_value';
                 const amountLabel = payment === 'cod' ? 'Nilai COD' : 'Nilai barang';
                 if (field(amountField) === '' || field(amountField) == null || !Number.isFinite(Number(field(
                         amountField))) || Number(field(amountField)) <= 0) return amountLabel + ' belum valid.';
-                if (!$card.data('shipping-valid')) return 'Pilih ekspedisi dan layanan dengan tarif yang tersedia.';
                 const kurir = $card.find('.courier-select').val();
                 const service = $card.find('.courier-service-input').val();
                 const groups = $card.data('shipping-groups') || {};
-                if (!(groups[kurir] || []).some(item => item.value === service && item.available))
-                return 'Layanan ekspedisi belum valid.';
+                const layananKurir = groups[kurir] || [];
+                let layananTerpilih = layananKurir.find(item => item.value === service && item.available);
+                // Jika nilai layanan lama/kosong tidak lagi cocok dengan kode API,
+                // gunakan layanan valid pertama tanpa meminta pengguna mengulang aksi.
+                if (!layananTerpilih) {
+                    layananTerpilih = layananKurir.find(item => item.available);
+                    if (layananTerpilih) {
+                        $card.find('.courier-service-input').val(layananTerpilih.value);
+                    }
+                }
+                if (!layananTerpilih)
+                    return 'Layanan ekspedisi belum valid.';
                 return '';
+            }
+
+            function nomorPesanan(card) {
+                return $(card).find('input[name$="[no_pesanan]"]').val() || 'Nomor pesanan tidak diketahui';
             }
 
             function statusVerifikasi(card, isVerified) {
@@ -2263,19 +2291,37 @@
             $form.on('change', '.verified-checkbox', function() {
                 var $card = $(this).closest('.order-card');
                 const error = statusVerifikasi($card, $(this).prop('checked'));
-                if (error) Swal.fire('Belum bisa diverifikasi', error, 'warning');
+                if (error) Swal.fire('Belum bisa diverifikasi', nomorPesanan($card) + ': ' + error,
+                    'warning');
                 perbaruiStatusVerifikasiSemua();
             });
 
             $form.on('change', '#verifyAllOrders', function() {
                 const isVerified = $(this).prop('checked');
-                let gagal = 0;
+                const gagal = [];
                 $('.order-card:not(.is-removed)').each(function() {
-                    if (statusVerifikasi($(this), isVerified)) gagal++;
+                    const $card = $(this);
+                    const error = statusVerifikasi($card, isVerified);
+                    if (error) {
+                        gagal.push({
+                            nomor: nomorPesanan($card),
+                            error: error
+                        });
+                    }
                 });
                 perbaruiStatusVerifikasiSemua();
-                if (gagal) Swal.fire('Verifikasi belum lengkap', gagal +
-                    ' pesanan masih memiliki data pengiriman yang belum valid.', 'warning');
+                if (gagal.length) {
+                    const daftarGagal = gagal.map(item =>
+                        '<li><strong>' + amankanTeksHtml(item.nomor) + '</strong>: ' +
+                        amankanTeksHtml(item.error) + '</li>'
+                    ).join('');
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Verifikasi belum lengkap',
+                        html: '<div class="small text-start" style="font-size: 0.75rem;"><p class="mb-2">Pesanan berikut masih memiliki data pengiriman yang belum valid:</p><ul class="mb-0">' +
+                            daftarGagal + '</ul></div>'
+                    });
+                }
             });
 
             $form.on('click', '.remove-order', function() {
@@ -2288,30 +2334,220 @@
                 perbaruiStatusVerifikasiSemua();
             });
 
-            $form.on('submit', function(e) {
-                const $activeCards = $('.order-card:not(.is-removed)');
-                let pesan = $activeCards.length ? '' : 'Tidak ada pesanan aktif.';
-                $activeCards.each(function() {
+            // Mengambil data pesanan yang sudah diverifikasi
+            function ambilPesananTerverifikasi() {
+                const orders = [];
+                const $cards = $('.order-card:not(.is-removed)');
+
+                $cards.each(function() {
                     const $card = $(this);
-                    const error = kesalahanVerifikasi($card);
-                    if (!pesan && (!$card.hasClass('is-verified') || error)) {
-                        pesan = error || 'Verifikasi semua pesanan sebelum membuat resi.';
+
+                    // Lewati pesanan yang belum diverifikasi atau tidak valid
+                    if (!$card.find('.verified-checkbox').is(':checked')) return;
+                    if (!$card.hasClass('is-verified')) return;
+                    if (!$card.data('shipping-valid')) return;
+
+                    // Mengambil nilai berdasarkan nama field
+                    const field = key => $card.find('[name$="[' + key + ']"]').val();
+                    const payment = $card.find('.payment-radio:checked').val();
+
+                    const order = {
+                        no_pesanan: field('no_pesanan'),
+                        receiver_name: field('receiver_name'),
+                        receiver_phone: field('receiver_phone'),
+                        receiver_address: field('receiver_address'),
+                        receiver_province: field('receiver_province'),
+                        receiver_city: field('receiver_city'),
+                        receiver_district: field('receiver_district'),
+                        receiver_subdistrict: field('receiver_subdistrict'),
+                        kodepos: field('kodepos'),
+                        destination_id: field('destination_id'),
+                        payment_type: payment,
+                        courier: field('courier'),
+                        service: field('service'),
+                        weight: Number(field('weight')),
+                        quantity: Number(field('quantity')),
+                        delivery_instruction: field('delivery_instruction'),
+                        dangerous_goods: $card.find('.dangerous-goods-toggle').is(':checked') ? 1 : 0,
+                        verified: 1
+                    };
+
+                    if (payment === 'cod') {
+                        order.cod_value = Number(field('cod_value'));
+                    } else {
+                        order.goods_value = Number(field('goods_value'));
                     }
+
+                    orders.push(order);
                 });
-                if (pesan) {
-                    e.preventDefault();
-                    Swal.fire('Pengajuan belum siap', pesan, 'warning');
+
+                return orders;
+            }
+
+            // Mengirim pesanan terverifikasi melalui AJAX
+            // Membuat pesanan di Mengantar
+            $form.on('submit', async function(e) {
+                e.preventDefault();
+
+                if ($form.data('sending') || $form.data('submitted')) return;
+
+                const $button = $('#submitMengantar');
+                const orders = ambilPesananTerverifikasi();
+                const $cards = $('.order-card:not(.is-removed)')
+                    .has('.verified-checkbox:checked');
+
+                // Pastikan terdapat pesanan terverifikasi
+                if (!orders.length) {
+                    Swal.fire('Peringatan', 'Belum ada pesanan yang diverifikasi.', 'warning');
                     return;
                 }
-                // Field disabled tidak dikirim oleh browser. Buka untuk submit saja.
-                $activeCards.each(function() {
+
+                // Validasi ulang pesanan
+                let pesan = '';
+
+                $cards.each(function() {
                     const $card = $(this);
-                    $card.find('.order-fields :input').prop('disabled', false);
-                    $card.find('.dangerous-goods-toggle').prop('disabled', true);
-                    kolompembayaran($card);
+                    pesan = kesalahanVerifikasi($card);
+
+                    if (!$card.hasClass('is-verified')) {
+                        pesan = 'Pesanan belum diverifikasi.';
+                    }
+
+                    if (pesan) return false;
                 });
-                $('#submitMengantar').prop('disabled', true)
-                    .html('<span class="spinner-border spinner-border-sm me-1"></span>Mengirim...');
+
+                if (pesan || orders.length !== $cards.length) {
+                    Swal.fire('Pengajuan belum siap', pesan || 'Data pesanan belum valid.', 'warning');
+                    return;
+                }
+
+                // Batasi satu pesanan selama pengujian
+                if (orders.length !== 1) {
+                    Swal.fire('Peringatan', 'Pilih satu pesanan untuk pengujian.', 'warning');
+                    return;
+                }
+
+                // Siapkan data pengiriman
+                const payload = {
+                    pickup_address_id: @json(data_get($pickupAddress ?? null, '_id')),
+                    pickup_schedule_id: $('#pickupScheduleId').val() || 'custom',
+                    pickup_days: Number($('#pickupDays').val()),
+                    pickup_time: $('#pickupTime').val(),
+                    pickup_volume: $('#pickupVolume').val(),
+                    orders: orders
+                };
+
+                // Validasi alamat dan jadwal pickup
+                if (!payload.pickup_address_id) {
+                    Swal.fire('Peringatan', 'Alamat pickup belum tersedia.', 'warning');
+                    return;
+                }
+
+                if (payload.pickup_schedule_id === 'custom') {
+                    Swal.fire('Peringatan', 'Gunakan jadwal pickup aktif untuk pengujian.', 'warning');
+                    return;
+                }
+
+                // Konfirmasi sebelum membuat pesanan
+                $form.data('sending', true);
+
+                const confirmation = await Swal.fire({
+                    title: 'Buat Pesanan Mengantar?',
+                    text: orders.length + ' pesanan akan dikirim ke sandbox Mengantar.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonText: 'Ya, Buat Pesanan!',
+                    cancelButtonText: 'Batal',
+                    reverseButtons: true,
+                    allowOutsideClick: false
+                });
+
+                if (!confirmation.isConfirmed) {
+                    $form.data('sending', false);
+                    return;
+                }
+
+                // Kirim pesanan ke Controller
+                $.ajax({
+                    url: "{{ route('meta.mengantar.createOrder') }}",
+                    type: 'POST',
+                    contentType: 'application/json',
+                    dataType: 'json',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': $form.find('[name="_token"]').val()
+                    },
+                    data: JSON.stringify(payload),
+                    beforeSend: function() {
+                        $form.data('submitted', true);
+
+                        $button.prop('disabled', true).html(
+                            '<span class="spinner-border spinner-border-sm me-1"></span>Membuat pesanan...'
+                        );
+
+                        Swal.fire({
+                            title: 'Memproses pesanan',
+                            text: 'Mengirim data ke Mengantar.',
+                            allowOutsideClick: false,
+                            allowEscapeKey: false,
+                            showConfirmButton: false,
+                            didOpen: function() {
+                                Swal.showLoading();
+                            }
+                        });
+                    },
+                    success: function(response) {
+                        const hasil = response.response?.data?.[0];
+
+                        // Periksa keberhasilan pembuatan pesanan
+                        if (!response.success || !hasil?.cnote_no) {
+                            Swal.fire(
+                                'Periksa Pengajuan',
+                                response.response?.message ||
+                                response.message ||
+                                'Status pesanan belum dapat dipastikan.',
+                                'warning'
+                            );
+                            return;
+                        }
+
+                        // Tampilkan hasil pembuatan pesanan
+                        console.log('Hasil Create Order:', {
+                            no_pesanan: response.no_pesanan,
+                            order_id: hasil.ORDER_ID,
+                            resi: hasil.cnote_no,
+                            status: hasil.status,
+                            isPaid: hasil.isPaid
+                        });
+
+                        Swal.fire({
+                            icon: hasil.isPaid === false ? 'warning' : 'success',
+                            title: 'Pesanan Tercatat',
+                            text: 'Nomor Resi: ' + hasil.cnote_no +
+                                (hasil.isPaid === false ?
+                                    ' — Pembayaran belum selesai.' : ''),
+                            confirmButtonText: 'OK',
+                            allowOutsideClick: false
+                        });
+                    },
+                    error: function(xhr) {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Pengajuan Bermasalah',
+                            text: (xhr.responseJSON?.message ||
+                                    'Terjadi kesalahan pada server.') +
+                                ' Periksa status pesanan sebelum mengajukan ulang.'
+                        });
+                    },
+                    complete: function() {
+                        $form.data('sending', false);
+
+                        // Tetap kunci tombol untuk mencegah pengajuan ganda
+                        $button.prop('disabled', true).html(
+                            '<i class="bi bi-info-circle me-1"></i>Periksa Hasil Pengajuan'
+                        );
+                    }
+                });
             });
 
             perbaruiRingkasan();

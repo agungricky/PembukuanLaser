@@ -95,7 +95,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::post('/{chatId}/pesan', 'send')->whereNumber('chatId')->name('send');
             Route::post('/{chatId}/dibaca', 'markRead')->whereNumber('chatId')->name('mark-read');
             Route::get('/{chatId}/mentionable-users', 'mentionableUsers')->whereNumber('chatId')->name('mentionable-users');
-    });
+        });
 
     // ===================== PACKING ===================== //
     Route::middleware(['role:packing'])->group(function () {
@@ -353,7 +353,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         ->group(function () {
             Route::get('/pesanan/rincian/{no_pesanan}', 'rincianPesanan')
                 ->name('pesanan.rincian');
-    });
+        });
 
     // ===================== ADMIN META ===================== //
     Route::middleware(['auth', 'role:pegawai'])->prefix('meta')
@@ -371,46 +371,55 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
 
             // Create Order Mengantar
             Route::get('/mengantar/pesanan/create', 'create')->name('mengantar.create');
-            Route::post('/mengantar/pesanan','store')->name('mengantar.store');
+            Route::post('/mengantar/pesanan', 'store')->name('mengantar.store');
             Route::get('/mengantar/ongkos-kirim', 'estimasiOngkosKirim')->name('mengantar.shippingEstimate');
             Route::get('/mengantar/alamat-pickup/cari', 'searchPickupAddress')->name('mengantar.pickupAddress.search');
-            Route::post('/mengantar/alamat-pickup','storePickupAddress')->name('mengantar.pickupAddress.store');
+            Route::post('/mengantar/alamat-pickup', 'storePickupAddress')->name('mengantar.pickupAddress.store');
             Route::put('/mengantar/alamat-pickup/{id}', 'updatePickupAddress')->name('mengantar.pickupAddress.update');
-            Route::delete('/mengantar/alamat-pickup/{id}','destroyPickupAddress')->name('mengantar.pickupAddress.destroy');
-    });
+            Route::delete('/mengantar/alamat-pickup/{id}', 'destroyPickupAddress')->name('mengantar.pickupAddress.destroy');
+
+            // Validasi awal pengajuan pesanan Mengantar
+            Route::post('/mengantar/preview-pesanan', 'previewMengantar')->name('mengantar.preview');
+
+            // Preview pesanan Mengantar
+            Route::post('/mengantar/preview-pesanan', 'previewMengantar')->name('mengantar.preview');
+
+            // Buat pesanan Mengantar
+            Route::post('/mengantar/buat-pesanan', 'buatPesananMengantar')->name('mengantar.createOrder');
+        });
 
     // ===================== EDITOR META ===================== //
     Route::middleware(['auth', 'role:editor'])->prefix('meta/editor')
         ->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
-        // Halaman Editor Awal
-        Route::get('/', 'index')->name('ambilPekerjaan');
+            // Halaman Editor Awal
+            Route::get('/', 'index')->name('ambilPekerjaan');
 
-        // Rincian
-        Route::get('/rincian/{idPerproduk}', 'rincian')->whereNumber('idPerproduk')->name('rincian');
-        Route::post('/rincian/{idPerproduk}/selesai', 'selesaikanTugas')->whereNumber('idPerproduk')
-            ->name('selesaikanTugas');
+            // Rincian
+            Route::get('/rincian/{idPerproduk}', 'rincian')->whereNumber('idPerproduk')->name('rincian');
+            Route::post('/rincian/{idPerproduk}/selesai', 'selesaikanTugas')->whereNumber('idPerproduk')
+                ->name('selesaikanTugas');
 
-        // List Pekerjaan
-        Route::get('/{kategori}', 'datapesanan')->whereNumber('kategori')->name('json');;
-        Route::get('/pekerjaan/{kategori}', 'pekerjaan')->whereNumber('kategori')->name('pekerjaan');
-        Route::post('/simpan-pekerjaan', 'simpanPekerjaan')->name('simpanPekerjaan');
+            // List Pekerjaan
+            Route::get('/{kategori}', 'datapesanan')->whereNumber('kategori')->name('json');;
+            Route::get('/pekerjaan/{kategori}', 'pekerjaan')->whereNumber('kategori')->name('pekerjaan');
+            Route::post('/simpan-pekerjaan', 'simpanPekerjaan')->name('simpanPekerjaan');
 
-        // Sedang diEdit
-        Route::get('/sedang-diedit', 'sedangDiedit')->name('sedangDiedit');
-        Route::get('/sedang-diedit/json', 'dataSedangDiedit')->name('sedangDiedit.json');
+            // Sedang diEdit
+            Route::get('/sedang-diedit', 'sedangDiedit')->name('sedangDiedit');
+            Route::get('/sedang-diedit/json', 'dataSedangDiedit')->name('sedangDiedit.json');
 
-        // Selesai diEdit
-        Route::get('/selesai-diedit', 'selesaiDiedit')->name('selesaiDiedit');
-        Route::get('/selesai-diedit/json', 'dataSelesaiDiedit')->name('selesaiDiedit.json');
-        Route::get('/selesai-diedit/{tanggal}', 'selesaiDieditDetail')->name('selesaiDiedit.detail');
-        Route::get('/selesai-diedit/{tanggal}/json', 'dataSelesaiDieditDetail')->name('selesaiDiedit.detail.json');
+            // Selesai diEdit
+            Route::get('/selesai-diedit', 'selesaiDiedit')->name('selesaiDiedit');
+            Route::get('/selesai-diedit/json', 'dataSelesaiDiedit')->name('selesaiDiedit.json');
+            Route::get('/selesai-diedit/{tanggal}', 'selesaiDieditDetail')->name('selesaiDiedit.detail');
+            Route::get('/selesai-diedit/{tanggal}/json', 'dataSelesaiDieditDetail')->name('selesaiDiedit.detail.json');
 
-        // Leader CS
-        Route::get('/ringkasan', 'ringkasanLeader')->name('ringkasanLeader');
-        Route::get('/ringkasan/json', 'ringkasanLeaderJson')->name('ringkasanLeader.json');
-        Route::get('/ringkasan/detail/json', 'ringkasanLeaderDetailJson')->name('ringkasanLeader.detail.json');
-        Route::post('/ringkasan/crate', 'createLaporan')->name('ringkasanLeader.create');
-    });
+            // Leader CS
+            Route::get('/ringkasan', 'ringkasanLeader')->name('ringkasanLeader');
+            Route::get('/ringkasan/json', 'ringkasanLeaderJson')->name('ringkasanLeader.json');
+            Route::get('/ringkasan/detail/json', 'ringkasanLeaderDetailJson')->name('ringkasanLeader.detail.json');
+            Route::post('/ringkasan/crate', 'createLaporan')->name('ringkasanLeader.create');
+        });
 
     // ===================== ADVERTISER META ===================== //
     Route::middleware(['auth', 'role:advertiser'])
@@ -576,7 +585,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('/data', 'data')->name('data');
                 });
-    });
+        });
 
     // ===================== CHAT KLARIFIKASI META ===================== //
     Route::prefix('meta/chat-klarifikasi-packing')
