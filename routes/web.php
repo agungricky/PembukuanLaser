@@ -112,6 +112,7 @@ Route::middleware(['web', 'auth'])->group(function () {
                 Route::put('pesanan/{no_pesanan}', 'update')->name('pesanan.update');
             });
 
+        // Pesanan Resource
         Route::resource('pesanan', PesananController::class)
             ->except([
                 'show',
@@ -248,9 +249,7 @@ Route::middleware(['web', 'auth'])->group(function () {
     });
 
     Route::middleware(['auth', 'role:developer'])->group(function () {
-
         Route::get('/docs/panel', function () {
-
             $groups = ApiDocsOverview::groups();
 
             $totalEndpoints = $groups->sum('total');

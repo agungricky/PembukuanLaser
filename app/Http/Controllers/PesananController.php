@@ -112,9 +112,7 @@ class PesananController extends Controller
 
             // Hanya gunakan filter tanggal jika tidak sedang mencari keyword
             ->when($keyword === '', function ($q) use ($startStr, $endStr) {
-
                 $q->whereBetween('tanggal', [$startStr, $endStr]);
-
             })
 
             ->orderByDesc('tanggal')
@@ -124,24 +122,15 @@ class PesananController extends Controller
 
         $totalItems = DB::table('pesanan_per_produk as pp')
             ->join('pesanan as p', 'pp.no_pesanan', '=', 'p.no_pesanan')
-
             ->when($keyword !== '', function ($q) use ($keyword) {
-
                 $q->where(function ($sub) use ($keyword) {
-
                     $sub->where('p.no_pesanan', 'like', "%{$keyword}%")
                         ->orWhere('p.no_resi', 'like', "%{$keyword}%");
-
                 });
-
             })
-
             ->when($keyword === '', function ($q) use ($startStr, $endStr) {
-
                 $q->whereBetween('p.tanggal', [$startStr, $endStr]);
-
             })
-
             ->sum('pp.jumlah');
 
         return view('pesanan.pesanan', [
