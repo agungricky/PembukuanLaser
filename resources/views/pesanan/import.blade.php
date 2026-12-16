@@ -16,7 +16,6 @@
             </a>
         </div>
 
-
         {{-- FORM IMPORT --}}
         <form action="{{ route('pesanan.preview') }}" method="POST" enctype="multipart/form-data" id="formImportPesanan">
             @csrf
@@ -382,73 +381,7 @@
                             btn.prop('disabled', false).html(originalButtonHtml);
                         }
                     });
-
                 });
-
-                // $('#btnSimpanSemua').on('click', async function() {
-                //     const btn = $(this);
-                //     const originalButtonHtml = btn.html();
-                //     const pesananMap = {};
-
-                //     $('#previewTbody .preview-row').each(function() {
-                //         const row = $(this);
-                //         const noPesanan = $.trim(row.find('.field-no-pesanan').val());
-
-                //         if (!noPesanan) {
-                //             return;
-                //         }
-
-                //         if (!pesananMap[noPesanan]) {
-                //             pesananMap[noPesanan] = {
-                //                 no_pesanan: noPesanan,
-                //                 no_resi: $.trim(row.find('.field-no-resi').val() || ''),
-                //                 kurir: $.trim(row.find('.field-kurir').val() || ''),
-                //                 nama_pembeli: $.trim(row.find('.field-pembeli').val() ||
-                //                     ''),
-                //                 username: $.trim(row.find('.field-username').val() ||
-                //                     ''),
-                //                 produk: []
-                //             };
-                //         }
-
-                //         pesananMap[noPesanan].produk.push({
-                //             nama_produk: $.trim(row.find('.field-nama-produk')
-                //                 .val() ||
-                //                 ''),
-                //             variasi: $.trim(row.find('.field-variasi').val() || ''),
-                //             jumlah: parseInt(row.find('.field-jumlah').val(), 10) ||
-                //                 1,
-                //             hpp: parseFloat(row.find('.field-hpp').val()) || 0,
-                //             harga: parseFloat(row.find('.field-harga').val()) || 0,
-                //             sku: $.trim(row.find('.field-sku').val() || ''),
-                //             custom: parseInt(row.find('.field-custom').val(), 10) ||
-                //                 0
-                //         });
-
-                //     });
-
-                //     const pesanan = Object.values(pesananMap);
-                //     if (pesanan.length === 0) {
-                //         alert('Tidak ada data untuk disimpan.');
-                //         return;
-                //     }
-
-                //     btn.prop('disabled', true)
-                //         .html(`
-            //                 <span
-            //                     class="spinner-border spinner-border-sm me-2"
-            //                 ></span>
-            //                 Menyimpan...
-            //             `);
-
-                //     try {
-                //         await cekresi(pesanan);
-                //         simpanPesanan(pesanan, btn, originalButtonHtml);
-                //     } catch (error) {
-                //         console.error('Proses import gagal:', error);
-                //         btn.prop('disabled', false).html(originalButtonHtml);
-                //     }
-                // });
 
                 $('#btnSimpanSemua').on('click', async function() {
                     const btn = $(this);

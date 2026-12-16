@@ -613,7 +613,6 @@ class PesananController extends Controller
 
                 if ($sudahAda) {
                     $skipped[] = $noPesanan;
-
                     continue;
                 }
 
@@ -948,8 +947,6 @@ class PesananController extends Controller
                             'created_at' => now(),
                             'updated_at' => now(),
                         ], 'id_per_produk');
-
-                   
                     $skuEditor = Str::upper(trim((string) $sku));
 
                     if (
@@ -992,9 +989,7 @@ class PesananController extends Controller
             );
 
             DB::commit();
-
             Session::forget('preview_pesanan');
-
             return response()->json([
                 'status' => 'success',
                 'message' => 'Import selesai.',
@@ -1008,9 +1003,7 @@ class PesananController extends Controller
 
         } catch (\Throwable $e) {
             DB::rollBack();
-
             report($e);
-
             return response()->json([
                 'status' => 'error',
                 'message' => $e->getMessage(),
