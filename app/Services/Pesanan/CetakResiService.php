@@ -15,9 +15,7 @@ use Illuminate\Support\Str;
 class CetakResiService
 {
     private $resi;
-
     private $pdf;
-
     public function previewResi($token)
     {
         $folder = 'temp/resi/'.$token;

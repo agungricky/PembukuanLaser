@@ -103,18 +103,15 @@ class PesananExcelService
                 | Contoh: KLG001-KLG002-KLG003
                 |--------------------------------------------------------------------------
                 */
-
                 if (str_contains($skuOriginal, '-')) {
-
                     $skuList = array_values(
                         array_filter(
                             array_map('trim', explode('-', $skuOriginal)),
-                            fn ($sku) => $sku !== ''
+                            fn($sku) => $sku !== ''
                         )
                     );
 
                     $jumlahSku = count($skuList);
-
                     if ($jumlahSku === 0) {
                         continue;
                     }
@@ -182,7 +179,6 @@ class PesananExcelService
     public function parseTikTok(string $uploadedPath): array
     {
         $reader = IOFactory::createReaderForFile($uploadedPath);
-
         if (method_exists($reader, 'setReadDataOnly')) {
             $reader->setReadDataOnly(true);
         }
@@ -193,12 +189,10 @@ class PesananExcelService
 
         if (count($rows) < 3) {
             $this->cleanup($spreadsheet);
-
             return [];
         }
 
         $data = [];
-
         for ($i = 3; $i <= count($rows); $i++) {
             if (! isset($rows[$i])) {
                 continue;
@@ -212,6 +206,7 @@ class PesananExcelService
 
             $jumlahPesanan = max(1, (int) ($r['J'] ?? 1));
             $subtotal = $this->toNumber($r['P'] ?? 0);
+            $skuDiscount = $this->toNumber($r['N'] ?? 0);
             $hargaMarketplace = $jumlahPesanan > 0
                 ? round($subtotal / $jumlahPesanan, 2)
                 : $subtotal;
@@ -245,20 +240,17 @@ class PesananExcelService
             | KLG003 = 56666.66
             |--------------------------------------------------------------------------
             */
-
             if (str_contains($skuOriginal, '-')) {
-
                 $skuList = array_values(
                     array_filter(
                         array_map('trim', explode('-', $skuOriginal)),
-                        fn ($sku) => $sku !== ''
+                        fn($sku) => $sku !== ''
                     )
                 );
 
                 $jumlahSku = count($skuList);
-
                 if ($jumlahSku > 0) {
-                    $subtotalMarketplace = (float) $subtotal;
+                    $subtotalMarketplace = (float) $subtotal + $skuDiscount;
                     $totalSen = (int) round($subtotalMarketplace * 100);
                     $hargaDasarSen = intdiv($totalSen, $jumlahSku);
                     $sisaSen = $totalSen % $jumlahSku;
@@ -274,7 +266,7 @@ class PesananExcelService
                         }
                         $subtotalReal = $subtotalSen / 100;
                         $hargaJualReal = $jumlahReal > 0
-                            ? round($subtotal / $jumlahReal)
+                            ? round($subtotalReal / $jumlahReal)
                             : 0;
                         $custom = $this->isCustomSku($skuItem);
                         $produkDetail[] = [
@@ -297,17 +289,20 @@ class PesananExcelService
                         ];
                     }
                 }
-
             } else {
-                // Tidak perlu dibagi berdasarkan jumlah SKU.
+                $subtotalMarketplace = (float) $subtotal + $skuDiscount;
+                $hargaMarketplace = $jumlahPesanan > 0
+                    ? round($subtotalMarketplace / $jumlahPesanan, 2)
+                    : $subtotalMarketplace;
+
                 $sku = $this->normalizeSku($skuOriginal) ?? '';
                 $multiplier = $this->getSkuMultiplier($skuOriginal);
                 $jumlahReal = $jumlahPesanan * $multiplier;
                 $hargaJualReal = $multiplier > 0
                     ? round($hargaMarketplace / $multiplier, 2)
                     : $hargaMarketplace;
-
                 $custom = $this->isCustomSku($skuOriginal);
+
                 $produkDetail[] = [
                     'sku_original' => $skuOriginal,
                     'sku_asli' => $skuOriginal,
@@ -319,7 +314,7 @@ class PesananExcelService
                     'jumlah' => $jumlahReal,
                     'harga_original' => $hargaMarketplace,
                     'harga' => $hargaJualReal,
-                    'subtotal' => $subtotal,
+                    'subtotal' => $subtotalMarketplace,
                     'nama_produk' => trim(
                         (string) ($r['H'] ?? '')
                     ),

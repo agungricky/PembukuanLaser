@@ -52,8 +52,8 @@ class PesananDetailController extends Controller
         $totalHarga = (float) ($pesanan->total_harga ?? 0);
         $biayaAdmin = (float) ($pesanan->total_admin ?? 0);
         $totalPencairan = (float) ($pesanan->pencairan ?? 0);
-        $subtotalItems = (float) $items->sum('subtotal');
-        $subtotal = $subtotalItems > 0 ? $subtotalItems : $totalHarga;
+        // $subtotalItems = (float) $items->sum('subtotal');
+        $subtotal = $totalHarga;
         $totalHPP = $pesanan->total_hpp !== null ? (float) $pesanan->total_hpp : (float) DB::table('pesanan_per_produk')
             ->where('no_pesanan', $no_pesanan)
             ->selectRaw('COALESCE(SUM(COALESCE(hpp, 0) * COALESCE(jumlah, 0)), 0) as total_hpp')
@@ -146,7 +146,6 @@ class PesananDetailController extends Controller
         }
 
         $dataPlat = $dataPlat === [] ? null : $dataPlat;
-
         $progresPesanan = progres_pesanan::with([
             'users',
             'perproduk' => function ($query) {

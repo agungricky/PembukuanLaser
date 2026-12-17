@@ -112,9 +112,7 @@ class PesananController extends Controller
 
             // Hanya gunakan filter tanggal jika tidak sedang mencari keyword
             ->when($keyword === '', function ($q) use ($startStr, $endStr) {
-
                 $q->whereBetween('tanggal', [$startStr, $endStr]);
-
             })
 
             ->orderByDesc('tanggal')
@@ -124,24 +122,15 @@ class PesananController extends Controller
 
         $totalItems = DB::table('pesanan_per_produk as pp')
             ->join('pesanan as p', 'pp.no_pesanan', '=', 'p.no_pesanan')
-
             ->when($keyword !== '', function ($q) use ($keyword) {
-
                 $q->where(function ($sub) use ($keyword) {
-
                     $sub->where('p.no_pesanan', 'like', "%{$keyword}%")
                         ->orWhere('p.no_resi', 'like', "%{$keyword}%");
-
                 });
-
             })
-
             ->when($keyword === '', function ($q) use ($startStr, $endStr) {
-
                 $q->whereBetween('p.tanggal', [$startStr, $endStr]);
-
             })
-
             ->sum('pp.jumlah');
 
         return view('pesanan.pesanan', [
@@ -292,25 +281,20 @@ class PesananController extends Controller
         }
 
         $skuList = [];
-
         foreach ($data as $orderIndex => $order) {
             if (! is_array($order)) {
                 $data[$orderIndex] = ['produk_detail' => []];
-
                 continue;
             }
 
             $produkDetail = $order['produk_detail'] ?? [];
-
             if (! is_array($produkDetail)) {
                 $data[$orderIndex]['produk_detail'] = [];
-
                 continue;
             }
 
             foreach ($produkDetail as $produkIndex => $produk) {
                 $p = is_array($produk) ? $produk : [];
-
                 $skuOriginal = $this->firstNonEmpty(
                     $p,
                     [
@@ -353,7 +337,6 @@ class PesananController extends Controller
                 }
 
                 $jumlahReal = $jumlahPesanan * $multiplier;
-
                 $hargaMarketplace = $this->toNumber(
                     $p['harga_original']
                     ?? $p['Harga_original']
@@ -408,7 +391,6 @@ class PesananController extends Controller
         );
 
         $skuToHpp = [];
-
         if (! empty($skuList)) {
             $rows = DB::table('produk')
                 ->whereIn('sku', $skuList)
@@ -437,7 +419,6 @@ class PesananController extends Controller
         }
 
         Session::put('preview_pesanan', $data);
-
         return response()->json([
             'status' => 'success',
             'data' => $data,
@@ -553,14 +534,12 @@ class PesananController extends Controller
         $imported = 0;
         $skipped = [];
         $platItemIds = [];
-
         $skuList = [];
 
         foreach ($payload as $item) {
             $noPesanan = trim((string) ($item['no_pesanan'] ?? ''));
             $previewItem = $previewByOrder->get($noPesanan, []);
             $previewItem = is_array($previewItem) ? $previewItem : [];
-
             $semuaProduk = array_merge(
                 array_values($item['produk'] ?? []),
                 array_values($previewItem['produk_detail'] ?? [])
@@ -609,7 +588,6 @@ class PesananController extends Controller
         }
 
         DB::beginTransaction();
-
         try {
             foreach ($payload as $item) {
                 $noPesanan = trim((string) ($item['no_pesanan'] ?? ''));
@@ -624,7 +602,6 @@ class PesananController extends Controller
 
                 if ($sudahAda) {
                     $skipped[] = $noPesanan;
-
                     continue;
                 }
 
@@ -931,9 +908,7 @@ class PesananController extends Controller
 
                     if ($sku !== null && $sku !== '') {
                         $keySku = Str::upper(trim((string) $sku));
-
                         $master = $produkMaster->get($keySku);
-
                         if (! $master) {
                             $master = DB::table('produk')
                                 ->where('sku', $sku)
@@ -959,8 +934,6 @@ class PesananController extends Controller
                             'created_at' => now(),
                             'updated_at' => now(),
                         ], 'id_per_produk');
-
-                   
                     $skuEditor = Str::upper(trim((string) $sku));
 
                     if (
@@ -975,13 +948,11 @@ class PesananController extends Controller
                 }
 
                 if ($biayaAdmin > 1 && $biayaAdmin <= 100) {
-                    $totalAdmin =
-                        ($totalHarga * ($biayaAdmin / 100)) +
+                    $totalAdmin = ($totalHarga * ($biayaAdmin / 100)) +
                         $biayaTambahan;
                 } elseif ($biayaAdmin > 0 && $biayaAdmin <= 1) {
                     $totalAdmin =
-                        ($totalHarga * $biayaAdmin) +
-                        $biayaTambahan;
+                        ($totalHarga * $biayaAdmin) + $biayaTambahan;
                 } else {
                     $totalAdmin = $biayaTambahan;
                 }
@@ -1003,9 +974,7 @@ class PesananController extends Controller
             );
 
             DB::commit();
-
             Session::forget('preview_pesanan');
-
             return response()->json([
                 'status' => 'success',
                 'message' => 'Import selesai.',
@@ -1019,9 +988,7 @@ class PesananController extends Controller
 
         } catch (\Throwable $e) {
             DB::rollBack();
-
             report($e);
-
             return response()->json([
                 'status' => 'error',
                 'message' => $e->getMessage(),
