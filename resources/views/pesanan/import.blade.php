@@ -125,7 +125,6 @@
             'use strict';
 
             $(function() {
-
                 $('#namaToko').select2({
                     theme: 'bootstrap-5',
                     width: '100%',
@@ -239,6 +238,7 @@
                                 function(item, indexPesanan) {
                                     const produkList = Array.isArray(item.produk_detail) ? item
                                         .produk_detail : [];
+
                                     produkList.forEach(
                                         function(produk, indexProduk) {
                                             totalItem++;
@@ -265,6 +265,7 @@
                                                         <input type="hidden" class="field-kurir" value="${escapeHtml(item.kurir || '')}" >
                                                         <input type="hidden" class="field-pembeli" value="${escapeHtml(item.nama_pembeli || '')}">
                                                         <input type="hidden" class="field-username" value="${escapeHtml(item.username || '')}">
+                                                        <input type="hidden" class="field-discount" value="${toNumber(item.discount ?? 0)}">
                                                         <input type="hidden" class="field-sku" value="${escapeHtml(sku)}">
                                                         <input type="hidden" class="field-custom" value="${custom}">
                                                     </td>
@@ -402,10 +403,9 @@
                                 no_pesanan: noPesanan,
                                 no_resi: $.trim(row.find('.field-no-resi').val() || ''),
                                 kurir: $.trim(row.find('.field-kurir').val() || ''),
-                                nama_pembeli: $.trim(row.find('.field-pembeli').val() ||
-                                    ''),
-                                username: $.trim(row.find('.field-username').val() ||
-                                    ''),
+                                nama_pembeli: $.trim(row.find('.field-pembeli').val() || ''),
+                                username: $.trim(row.find('.field-username').val() || ''),
+                                discount: toNumber(row.find('.field-discount').val()),
                                 produk: []
                             };
                         } else {
@@ -420,16 +420,13 @@
                         }
 
                         pesananMap[noPesanan].produk.push({
-                            nama_produk: $.trim(row.find('.field-nama-produk')
-                                .val() || ''),
+                            nama_produk: $.trim(row.find('.field-nama-produk').val() || ''),
                             variasi: $.trim(row.find('.field-variasi').val() || ''),
-                            jumlah: parseInt(row.find('.field-jumlah').val(), 10) ||
-                                1,
+                            jumlah: parseInt(row.find('.field-jumlah').val(), 10) || 1,
                             hpp: parseFloat(row.find('.field-hpp').val()) || 0,
                             harga: parseFloat(row.find('.field-harga').val()) || 0,
                             sku: $.trim(row.find('.field-sku').val() || ''),
-                            custom: parseInt(row.find('.field-custom').val(), 10) ||
-                                0
+                            custom: parseInt(row.find('.field-custom').val(), 10) || 0,
                         });
                     });
 
