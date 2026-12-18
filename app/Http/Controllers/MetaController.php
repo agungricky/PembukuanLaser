@@ -6,6 +6,7 @@ use App\Models\Pesanan;
 use App\Models\User;
 use App\Services\Location\WilayahIndo;
 use App\Services\Mengantar\MengantarService;
+use App\Services\Meta\DashboardService;
 use App\Services\Pesanan\PesananWebService;
 use App\Services\Pesanan\PesananService as PesananAppService;
 use Illuminate\Http\Request;
@@ -25,16 +26,18 @@ class MetaController extends Controller
         protected PesananWebService $pesananWebService,
         protected PesananAppService $pesananAppService,
         protected WilayahIndo $wilayahIndo,
-        protected MengantarService $mengantar
+        protected MengantarService $mengantar,
+        protected DashboardService $dashboard
     ) {}
 
     public function dashboard()
     {
-        $pesanan = Pesanan::where('platform', 'meta')->where('status', 'proses')->get();
-        $perluVerifikasi = $pesanan->where('pengajuan_resi_meta', false)->count();
-        $perluResi = $pesanan->whereNull('no_resi')->count();
-        $antreanPacking = $pesanan->whereNotNull('no_resi')->whereNull('foto_at')->count();
-        $terlambat = $pesanan->whereNotNull('batas_kirim_at')->where('batas_kirim_at', '<', now()->startOfDay())->count();
+        $data = $this->dashboard->adminLogistik();
+
+        $perluVerifikasi = $data->perluVerifikasi;
+        $perluResi = $data->perluResi;
+        $antreanPacking = $data->antreanPacking;
+        $terlambat = $data->terlambat;
 
         return view('meta.adminLogistik.dashboard', compact(
             'perluVerifikasi',

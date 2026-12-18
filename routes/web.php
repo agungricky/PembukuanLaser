@@ -37,6 +37,7 @@ use App\Http\Controllers\Advertiser\PesananController as AdvertiserPesananContro
 use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
 use App\Http\Controllers\Meta\ChatKlarifikasiController;
 use App\Http\Controllers\Api\ChatKlarifikasiMediaController;
+use App\Http\Controllers\Api\MengantarWebhookController;
 use App\Services\Api\DeveloperTrialToken as ApiDeveloperTrialToken;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Broadcast;
@@ -388,6 +389,9 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::post('/preview-pesanan', 'previewMengantar')->name('preview');
             Route::post('/buat-pesanan', 'buatPesananMengantar')->name('createOrder');
         });
+
+
+        Route::post('/webhooks/mengantar', [MengantarWebhookController::class, 'handle'])->name('webhooks.mengantar');
     });
 
 
