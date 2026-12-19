@@ -103,13 +103,13 @@ Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
         });
 
         // Wilayah
-        Route::prefix('wilayah')->controller(ApiWilayahController::class)->group(function () {
-            Route::get('/provinsi', 'provinsi');
-            Route::get('/kabupaten/{provinsiId}', 'kabupatenKota');
-            Route::get('/kecamatan/{kabupatenId}', 'kecamatan');
-            Route::get('/desa/{kecamatanId}', 'desa');
-            Route::get('/alamat/{desaId}', 'alamatLengkap');
-        });
+        // Route::prefix('wilayah')->controller(ApiWilayahController::class)->group(function () {
+        //     Route::get('/provinsi', 'provinsi');
+        //     Route::get('/kabupaten/{provinsiId}', 'kabupatenKota');
+        //     Route::get('/kecamatan/{kabupatenId}', 'kecamatan');
+        //     Route::get('/desa/{kecamatanId}', 'desa');
+        //     Route::get('/alamat/{desaId}', 'alamatLengkap');
+        // });
 
         // Storage / Drive
         Route::prefix('filegator')->name('filegator.')

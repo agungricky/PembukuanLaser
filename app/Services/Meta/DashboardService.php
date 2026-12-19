@@ -17,7 +17,7 @@ class DashboardService
         $antreanPacking = $pesanan->whereNotNull('no_resi')->whereNull('foto_at')->count();
         $terlambat = $pesanan->whereNotNull('batas_kirim_at')->where('batas_kirim_at', '<', now()->startOfDay())->count();
 
-        return (object) [
+        return [
             'perluVerifikasi' => $perluVerifikasi,
             'perluResi' => $perluResi,
             'antreanPacking' => $antreanPacking,

@@ -11,7 +11,6 @@ use App\Models\Pesanan;
 use App\Models\PesananPerProduk;
 use App\Models\ReqFoto;
 use App\Services\Api\FileGatorService as ApiFileGatorService;
-use App\Services\Location\WilayahIndo;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\Request;
@@ -23,7 +22,6 @@ use Illuminate\Support\Str;
 class PesananService
 {
     public function __construct(
-        private WilayahIndo $wilayahIndo,
         protected DriveService $driveService,
         protected ApiFileGatorService $filegator
     ) {}
@@ -71,7 +69,7 @@ class PesananService
                 $query->select('id', 'perproduk_id', 'foto');
             },
             'customer_address' => function ($query) {
-                $query->select('no_pesanan', 'provinsi', 'kabupaten_kota', 'kecamatan', 'desa', 'alamat_lengkap', 'phone');
+                $query->select('no_pesanan', 'id_alamat_mengantar', 'provinsi', 'kabupaten_kota', 'kecamatan', 'desa', 'alamat_lengkap', 'kodepos', 'phone');
             },
             'bukti_pembayaran' => function ($query) {
                 $query->select('no_pesanan', 'jenis_transaksi', 'cod', 'non_cod', 'dp', 'por', 'bukti_bayar');
@@ -103,9 +101,6 @@ class PesananService
             }
         });
 
-        // Relasi bukti_pembayaran adalah hasOne, sehingga bisa null pada
-        // pesanan yang belum memiliki data pembayaran. Jangan panggil each()
-        // pada relasi yang tidak ada.
         if ($pesanan->bukti_pembayaran && !empty($pesanan->bukti_pembayaran->bukti_bayar)) {
             $pesanan->bukti_pembayaran->bukti_bayar = URL::signedRoute(
                 'file',
@@ -116,34 +111,18 @@ class PesananService
         }
 
         $userAdress = $pesanan->customer_address;
-
-        $adress = null;
-        $desaValue = $userAdress?->getRawOriginal('desa');
-        if (is_string($desaValue) && preg_match('/^\d{2}\.\d{2}\.\d{2}\.\d{4}$/', $desaValue)) {
-            try {
-                $adress = $this->wilayahIndo->alamatLengkap($desaValue);
-            } catch (\Throwable) {
-                // Rincian tetap dapat dibuka jika data wilayah lama tidak
-                // dapat dicari. Nilai mentah dari alamat dipakai sebagai fallback.
-            }
-        }
-
-        $rawProvinsi = $userAdress?->getRawOriginal('provinsi');
-        $rawKabupatenKota = $userAdress?->getRawOriginal('kabupaten_kota');
-        $rawKecamatan = $userAdress?->getRawOriginal('kecamatan');
-        $rawDesa = $userAdress?->getRawOriginal('desa');
-
         return (object) [
             'informasiPembeli' => [
                 'namaPembeli' => $pesanan->nama_pembeli,
                 'phone' => $userAdress?->phone,
                 'address' => (object) [
-                    'provinsi' => $adress?->provinsi?->name ?? $rawProvinsi,
-                    'kabupatenKota' => $adress?->kabupaten_kota?->name ?? $rawKabupatenKota,
-                    'kecamatan' => $adress?->kecamatan?->name ?? $rawKecamatan,
-                    'desa' => $adress?->desa?->name ?? $rawDesa,
-                    'alamatLengkap' => $userAdress?->alamat_lengkap,
-                    'kodePos' => $adress?->kode_pos,
+                    'id_alamat_mengantar' => $userAdress->id_alamat_mengantar ?? null,
+                    'provinsi' => $userAdress->provinsi ?? null,
+                    'kabupatenKota' => $userAdress->kabupaten_kota ?? null,
+                    'kecamatan' => $userAdress->kecamatan ?? null,
+                    'desa' => $userAdress->desa ?? null,
+                    'alamatLengkap' => $userAdress->alamat_lengkap ?? null,
+                    'kodePos' => $userAdress->kodepos ?? null,
                 ]
             ],
             'informasiProduk' => $pesanan->pesanan_per_produk,
@@ -211,17 +190,6 @@ class PesananService
         $data->pesanan['countResiCetak'] = $pesanan->resi_print_count;
         $data->pesanan['pengajuanResi'] = $pesanan->pengajuan_resi_meta;
 
-        // 02. ALAMAT PENGIRIMAN
-        $address = $pesanan->customer_address;
-        $data->informasiPembeli['address'] = [
-            'provinsi' => $address?->getRawOriginal('provinsi'),
-            'kabupatenKota' => $address?->getRawOriginal('kabupaten_kota'),
-            'kecamatan' => $address?->getRawOriginal('kecamatan'),
-            'desa' => $address?->getRawOriginal('desa'),
-            'alamatLengkap' => $address?->alamat_lengkap,
-            'kodePos' => data_get($data, 'informasiPembeli.address.kodePos'),
-        ];
-
         // 03. INFORMASI PRODUK
         $nominalProduk = PesananPerProduk::where('no_pesanan', $data->pesanan['noPesanan'])
             ->select('id_per_produk', 'hpp', 'harga')->get()
@@ -234,7 +202,6 @@ class PesananService
                 $item->harga = $nominal?->harga;
                 $item->reqfoto->transform(function ($foto) {
                     $foto->nama_file = $foto->getRawOriginal('foto');
-
                     return $foto;
                 });
 

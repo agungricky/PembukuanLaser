@@ -352,9 +352,8 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         ->controller(MetaController::class)
         ->name('meta.')
         ->group(function () {
-            Route::get('/pesanan/rincian/{no_pesanan}', 'rincianPesanan')
-                ->name('pesanan.rincian');
-        });
+            Route::get('/pesanan/rincian/{no_pesanan}', 'rincianPesanan')->name('pesanan.rincian');
+    });
 
     // ===================== ADMIN META ===================== //
     Route::middleware(['auth', 'role:pegawai'])->controller(MetaController::class)->group(function () {
@@ -394,7 +393,6 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
         Route::post('/webhooks/mengantar', [MengantarWebhookController::class, 'handle'])->name('webhooks.mengantar');
     });
 
-
     // ===================== EDITOR META ===================== //
     Route::middleware(['auth', 'role:editor'])->prefix('meta/editor')
         ->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
@@ -426,7 +424,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::get('/ringkasan/json', 'ringkasanLeaderJson')->name('ringkasanLeader.json');
             Route::get('/ringkasan/detail/json', 'ringkasanLeaderDetailJson')->name('ringkasanLeader.detail.json');
             Route::post('/ringkasan/crate', 'createLaporan')->name('ringkasanLeader.create');
-        });
+    });
 
     // ===================== ADVERTISER META ===================== //
     Route::middleware(['auth', 'role:advertiser'])
@@ -592,7 +590,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
                     Route::get('/', 'index')->name('index');
                     Route::get('/data', 'data')->name('data');
                 });
-        });
+    });
 
     // ===================== CHAT KLARIFIKASI META ===================== //
     Route::prefix('meta/chat-klarifikasi-packing')
@@ -636,7 +634,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
                     ->middleware('throttle:60,1')
                     ->name('typing');
             });
-        });
+    });
 });
 
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');

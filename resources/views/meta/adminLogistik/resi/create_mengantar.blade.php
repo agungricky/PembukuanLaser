@@ -58,6 +58,7 @@
             </div>
         @endif
 
+        {{-- Jika Tidak ada pesanan yang perlu dibuatkan resi --}}
         @if ($orders->isEmpty())
             <div class="card border-0 shadow-sm">
                 <div class="card-body text-center py-5">
@@ -1162,8 +1163,7 @@
             $(document).on('click', '.open-pickup-modal', function() {
                 $('#pickupAddressForm').trigger('reset').data('address-id',
                     $(this).data('mode') === 'edit' ?
-                    ($('#pickupAddressForm').data('pickup-address') || {})._id || '' :
-                    ''
+                    ($('#pickupAddressForm').data('pickup-address') || {})._id || '' : ''
                 );
 
                 $('#pickupAddressModalLabel').text(

@@ -8,16 +8,21 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use App\Services\Meta\ChatAccessService;
 use App\Models\ChatKlarifikasiPacking;
+use Illuminate\Support\Facades\Auth;
+use App\Services\Pesanan\PesananService as PesananAppService;
+use Illuminate\Http\Request;
+
+
 
 class PesananWebService
 {
     /**
      * Create a new class instance.
      */
-    public function __construct()
-    {
-        //
-    }
+    public function __construct(
+        protected PesananAppService $pesananAppService,
+
+    ){}
 
     public function getPesanan($proses)
     {
@@ -81,7 +86,7 @@ class PesananWebService
             ->make(true);
             // TAMBAHAN INFORMASI CHAT
             $result = $response->getData(true);
-            $user = auth()->user();
+            $user = Auth::user();
             $access = app(ChatAccessService::class);
 
             foreach ($result['data'] as &$row) {
@@ -184,5 +189,73 @@ class PesananWebService
             })
             ->rawColumns(['kurir'])
             ->make(true);
+    }
+
+    public function rincian($no_pesanan){
+        $user = Auth::user();
+        abort_unless(
+            $user && $user->aktif
+                && $user->platform === 'meta'
+                && in_array($user->role, ['pegawai', 'advertiser'], true),
+            403
+        );
+
+        $data = json_decode(json_encode(
+            $this->pesananAppService->edit($no_pesanan)
+        ));
+        
+        $alamat = $data->informasiPembeli->address->id_alamat_mengantar ? $data->informasiPembeli->address : null;
+        $isAdvertiser = $user->role === 'advertiser';
+
+        return [
+            'data' => $data, 
+            'alamat' => $alamat, 
+            'isAdvertiser' => $isAdvertiser
+        ];
+    }
+
+    public function prepengajuanResi($proses, $request){
+        $query = Pesanan::query()
+            ->with('user', 'pesanan_per_produk.editor', 'pesanan_per_produk.produk.kategori', 'bukti_pembayaran')
+            ->where('platform', 'meta')
+            ->where('status', 'proses')
+            ->when($proses === 'pengajuan', function ($q) {
+                $q->whereNull('no_resi')
+                    ->where('pengajuan_resi_meta', false)
+                    ->whereHas('pesanan_per_produk', function ($q) {
+                        $q->whereNotNull('editor_id');
+                    });
+            })
+            ->when($proses === 'proses', function ($q) {
+                $q->whereNull('no_resi')
+                    ->where('pengajuan_resi_meta', true);
+            })
+            ->when($proses === 'cetak', function ($q) {
+                $q->whereNotNull('no_resi')
+                    ->where('no_resi', '!=', '')
+                    ->where('pengajuan_resi_meta', true)
+                    ->whereNull('resi_printed_at');
+            })
+            ->when($proses === 'proses', function ($q) {
+                $q->where('status', 'proses');
+            })
+            ->when($proses === 'riwayat', function ($q) {
+                $q->whereNotNull('no_resi')
+                    ->where('no_resi', '!=', '');
+            })
+
+            // FILTER CS
+            ->when($request->filled('cs'), function ($q) use ($request) {
+                $q->whereHas('user', function ($user) use ($request) {
+                    $user->where('name', $request->cs);
+                });
+            })
+
+            // FILTER TANGGAL
+            ->when($request->filled('tanggal'), function ($q) use ($request) {
+                $q->whereDate('tanggal', $request->tanggal);
+            });
+
+        return DataTables::eloquent($query)->make(true);
     }
 }

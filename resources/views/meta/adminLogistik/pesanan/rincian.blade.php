@@ -1,9 +1,10 @@
 @extends('meta.layout.index')
 @section('content')
     @php
-        $canShowChat = filled($data->pesanan->noPesanan ?? null)
-            && ($data->pesanan->platform ?? '') === 'meta'
-            && app(\App\Services\Meta\ChatAccessService::class)->canUseChat(auth()->user());
+        $canShowChat =
+            filled($data->pesanan->noPesanan ?? null) &&
+            ($data->pesanan->platform ?? '') === 'meta' &&
+            app(\App\Services\Meta\ChatAccessService::class)->canUseChat(auth()->user());
     @endphp
     <div class="detail-pesanan">
         <div class="detail-heading">
@@ -22,7 +23,7 @@
                     </button>
 
                     {{-- KHUSUS ADMIN LOGISTIK --}}
-                    @unless($isAdvertiser)
+                    @unless ($isAdvertiser)
                         <button type="button" class="detail-btn detail-btn-primary">
                             <i class="bi bi-pencil-square"></i>
                             Edit Pesanan
@@ -51,7 +52,6 @@
                     @php
                         $pesanan = $data->pesanan;
                         $pembeli = $data->informasiPembeli;
-                        $alamat = $pembeli->address;
                         $pembayaran = $data->pembayaran[0] ?? null;
                         $informasiProduk = $data->informasiProduk ?? [];
                         $refoto = collect($informasiProduk)
@@ -84,13 +84,13 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="10"
                                         viewBox="0 0 60 40" fill="none">
                                         <path d="M30 20
-                                                C22 7 19 4 14 4
-                                                C6 4 2 17 3 28
-                                                C4 39 13 40 20 28
-                                                L35 7
-                                                C44 -3 55 8 57 23
-                                                C59 36 51 42 43 30
-                                                L23 5" stroke="#0866ff" stroke-width="6" stroke-linecap="round"
+                                                    C22 7 19 4 14 4
+                                                    C6 4 2 17 3 28
+                                                    C4 39 13 40 20 28
+                                                    L35 7
+                                                    C44 -3 55 8 57 23
+                                                    C59 36 51 42 43 30
+                                                    L23 5" stroke="#0866ff" stroke-width="6" stroke-linecap="round"
                                             stroke-linejoin="round" />
                                     </svg>
                                     <strong>
@@ -110,7 +110,7 @@
                                 </div>
                             </div>
 
-                            @unless($isAdvertiser)
+                            @unless ($isAdvertiser)
                                 {{-- NAMA PEMBELI --}}
                                 <div class="detail-info-row">
                                     <span class="detail-label">Pembeli</span>
@@ -124,8 +124,7 @@
                                     <span class="detail-label">No. HP</span>
                                     <div class="detail-value">
                                         <strong>{{ $pembeli->phone ?? '-' }}</strong>
-                                        <button type="button" class="detail-copy ms-1"
-                                            data-copy="{{ $pembeli->phone ?? '' }}"
+                                        <button type="button" class="detail-copy ms-1" data-copy="{{ $pembeli->phone ?? '' }}"
                                             data-tooltip="Copy Text" aria-label="Salin nomor HP">
                                             <i class="bi bi-clipboard"></i>
                                         </button>
@@ -224,86 +223,96 @@
                                 </div>
                             </div>
 
-                            @unless($isAdvertiser)
-                            {{-- HEADER ALAMAT PENGIRIMAN --}}
-                            <div class="detail-info-row">
-                                <span class="detail-label">Alamat Pengiriman</span>
-                                <div class="detail-value">
-                                    <button type="button"
-                                        class="bg-transparent border-0 p-0 d-inline-flex align-items-center gap-2 text-reset"
-                                        data-bs-toggle="collapse" data-bs-target="#addressCollapse" aria-expanded="false"
-                                        aria-controls="addressCollapse">
-                                        <strong>Lihat Alamat</strong>
-                                        <i class="bi bi-caret-down-fill small text-secondary"></i>
-                                    </button>
-                                </div>
-                            </div>
-
-                            {{-- RINCIAN ALAMAT --}}
-                            <div class="collapse" id="addressCollapse">
-                                <div class="border rounded-2 p-3 my-2">
-                                    {{-- HEADER --}}
-                                    <div class="d-flex align-items-center gap-2 mb-3 text-secondary">
-                                        <i class="bi bi-geo-alt"></i>
-                                        <span class="small fw-semibold">RINCIAN ALAMAT</span>
-                                        <button type="button" class="detail-copy ms-auto"
-                                            data-copy="{{ $alamat->alamatLengkap ?? '' }}" data-tooltip="Copy Text"
-                                            aria-label="Salin alamat">
-                                            <i class="bi bi-clipboard"></i>
+                            @unless ($isAdvertiser)
+                                {{-- HEADER ALAMAT PENGIRIMAN --}}
+                                <div class="detail-info-row">
+                                    <span class="detail-label">Alamat Pengiriman</span>
+                                    <div class="detail-value">
+                                        <button type="button"
+                                            class="bg-transparent border-0 p-0 d-inline-flex align-items-center gap-2 text-reset"
+                                            data-bs-toggle="collapse" data-bs-target="#addressCollapse" aria-expanded="false"
+                                            aria-controls="addressCollapse">
+                                            <strong>Lihat Alamat</strong>
+                                            <i class="bi bi-caret-down-fill small text-secondary"></i>
                                         </button>
                                     </div>
+                                </div>
 
-                                    {{-- TABEL ALAMAT --}}
-                                    <table class="table table-sm table-borderless align-middle small mb-0">
-                                        <tbody>
-                                            <tr>
-                                                <td class="text-secondary ps-0">Nama Penerima</td>
-                                                <td class="text-end pe-0 fw-semibold">
-                                                    {{ Str::title($pembeli->namaPembeli ?? '-') }}
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td class="text-secondary ps-0">Provinsi</td>
-                                                <td class="text-end pe-0">
-                                                    {{ $alamat->namaProvinsi ?? '-' }}
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td class="text-secondary ps-0">Kabupaten / Kota</td>
-                                                <td class="text-end pe-0">
-                                                    {{ $alamat->namaKabupatenKota ?? '-' }}
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td class="text-secondary ps-0">Kecamatan</td>
-                                                <td class="text-end pe-0">
-                                                    {{ $alamat->namaKecamatan ?? '-' }}
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td class="text-secondary ps-0">Desa / Kelurahan</td>
-                                                <td class="text-end pe-0">
-                                                    {{ $alamat->namaDesa ?? '-' }}
-                                                </td>
-                                            </tr>
-                                            <tr>
-                                                <td class="text-secondary ps-0">Kode Pos</td>
-                                                <td class="text-end pe-0">
-                                                    {{ $alamat->kodePos ?? '-' }}
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
+                                {{-- RINCIAN ALAMAT --}}
+                                <div class="collapse" id="addressCollapse">
+                                    <div class="border rounded-2 p-3 my-2">
+                                        @php
+                                            $alamatLengkap = implode(', ', [
+                                                $alamat->provinsi,
+                                                $alamat->kabupatenKota,
+                                                $alamat->kecamatan,
+                                                $alamat->desa,
+                                                $alamat->alamatLengkap,
+                                                $alamat->kodePos,
+                                            ]);
+                                        @endphp
+                                        {{-- HEADER --}}
+                                        <div class="d-flex align-items-center gap-2 mb-3 text-secondary">
+                                            <i class="bi bi-geo-alt"></i>
+                                            <span class="small fw-semibold">RINCIAN ALAMAT</span>
+                                            <button type="button" class="detail-copy ms-auto"
+                                                data-copy="{{ $alamatLengkap ?? '' }}" data-tooltip="Copy Text"
+                                                aria-label="Salin alamat">
+                                                <i class="bi bi-clipboard"></i>
+                                            </button>
+                                        </div>
 
-                                    {{-- ALAMAT LENGKAP --}}
-                                    <div class="border-top mt-2 pt-3">
-                                        <div class="small text-secondary mb-2">Alamat Lengkap</div>
-                                        <div class="small lh-lg text-break">
-                                            {{ $alamat->alamatLengkap ?? '-' }}
+                                        {{-- TABEL ALAMAT --}}
+                                        <table class="table table-sm table-borderless align-middle small mb-0">
+                                            <tbody>
+                                                <tr>
+                                                    <td class="text-secondary ps-0">Nama Penerima</td>
+                                                    <td class="text-end pe-0 fw-semibold">
+                                                        {{ Str::title($pembeli->namaPembeli ?? '-') }}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-secondary ps-0">Provinsi</td>
+                                                    <td class="text-end pe-0">
+                                                        {{ $alamat->provinsi ?? '-' }}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-secondary ps-0">Kabupaten / Kota</td>
+                                                    <td class="text-end pe-0">
+                                                        {{ $alamat->kabupatenKota ?? '-' }}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-secondary ps-0">Kecamatan</td>
+                                                    <td class="text-end pe-0">
+                                                        {{ $alamat->kecamatan ?? '-' }}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-secondary ps-0">Desa / Kelurahan</td>
+                                                    <td class="text-end pe-0">
+                                                        {{ $alamat->desa ?? '-' }}
+                                                    </td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="text-secondary ps-0">Kode Pos</td>
+                                                    <td class="text-end pe-0">
+                                                        {{ $alamat->kodePos ?? '-' }}
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+
+                                        {{-- ALAMAT LENGKAP --}}
+                                        <div class="border-top mt-2 pt-3">
+                                            <div class="small text-secondary mb-2">Alamat Lengkap</div>
+                                            <div class="small lh-lg text-break">
+                                                {{ $alamatLengkap ?? '-' }}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
-                            </div>
                             @endunless
                         </div>
 
@@ -1771,7 +1780,10 @@
         </div>
     </div>
     @if ($canShowChat)
-        @include('meta.components.chat_klarifikasi', ['chatOrderNumber' => $data->pesanan->noPesanan, 'chatProductId' => null])
+        @include('meta.components.chat_klarifikasi', [
+            'chatOrderNumber' => $data->pesanan->noPesanan,
+            'chatProductId' => null,
+        ])
     @endif
 @endsection
 
