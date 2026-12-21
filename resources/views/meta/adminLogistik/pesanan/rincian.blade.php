@@ -84,14 +84,14 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" width="16" height="10"
                                         viewBox="0 0 60 40" fill="none">
                                         <path d="M30 20
-                                                    C22 7 19 4 14 4
-                                                    C6 4 2 17 3 28
-                                                    C4 39 13 40 20 28
-                                                    L35 7
-                                                    C44 -3 55 8 57 23
-                                                    C59 36 51 42 43 30
-                                                    L23 5" stroke="#0866ff" stroke-width="6" stroke-linecap="round"
-                                            stroke-linejoin="round" />
+                                                                        C22 7 19 4 14 4
+                                                                        C6 4 2 17 3 28
+                                                                        C4 39 13 40 20 28
+                                                                        L35 7
+                                                                        C44 -3 55 8 57 23
+                                                                        C59 36 51 42 43 30
+                                                                        L23 5" stroke="#0866ff" stroke-width="6"
+                                            stroke-linecap="round" stroke-linejoin="round" />
                                     </svg>
                                     <strong>
                                         {{ ($pesanan->platform ?? '') === 'meta' ? 'Meta Ads' : Str::title($pesanan->platform ?? '-') }}
@@ -838,23 +838,29 @@
             </div>
 
 
-            {{-- =====================================
-         KOMPLAIN PESANAN
-    ====================================== --}}
-
+            {{-- KOMPLAIN PESANAN --}}
             <div class="col-12 col-lg-6">
+                
+                <div class="detail-card mb-3">
+                    <div class="detail-card-header product-section-header">
+                        <i class="bi bi-journal-text"></i>
+                        <span>Catatan Pesanan</span>
+                    </div>
+                    <div class="detail-card-body">
+                        <div class="detail-note text-dark">
+                           {!! $data->pesanan->catatanPesanan ?? 'Belum ada catatan pesanan.' !!}
+                        </div>
+                    </div>
+                </div>
 
                 <div class="detail-card complaint-card">
 
                     {{-- HEADER --}}
                     <div class="detail-card-header complaint-header">
-
                         <i class="bi bi-exclamation-circle text-danger"></i>
-
                         <span class="text-danger">
                             Komplain
                         </span>
-
                         <span class="ms-auto badge bg-danger-subtle text-danger fw-medium complaint-count">
                             1 Komplain
                         </span>
@@ -967,29 +973,6 @@
                 </div>
 
             </div>
-
-        </div>
-
-        <div class="detail-card">
-
-            <div class="detail-card-header">
-
-                <i class="bi bi-journal-text"></i>
-
-                <span>Catatan Pesanan</span>
-
-            </div>
-
-            <div class="detail-card-body">
-
-                <div class="detail-note">
-
-                    Belum ada catatan pesanan.
-
-                </div>
-
-            </div>
-
         </div>
 
         <div class="row g-3 align-items-start">
@@ -999,169 +982,46 @@
                         <i class="bi bi-diagram-3"></i>
                         <span>Proses Pesanan</span>
                     </div>
-
                     <div class="detail-card-body">
+                        @forelse ($progresPesanan as $progres)
+                            <div
+                                class="d-flex align-items-center gap-3 py-3
+            {{ !$loop->last ? 'border-bottom' : '' }}">
 
-                        {{-- 01. ADMIN CS --}}
-                        <div class="d-flex gap-3">
-
-                            <div class="d-flex flex-column align-items-center flex-shrink-0">
-
-                                <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center"
-                                    style="width: 28px; height: 28px;">
-
-                                    <i class="bi bi-check-lg"></i>
-
+                                {{-- IKON STATUS --}}
+                                <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0
+                {{ $loop->last ? 'bg-success text-white' : 'bg-success bg-opacity-10 text-success' }}"
+                                    style="width: 38px; height: 38px;">
+                                    <i class="bi {{ $loop->last ? 'bi-check2-all' : 'bi-check2' }} fs-5"></i>
                                 </div>
 
-                                <div class="border-start border-success border-2 flex-grow-1"></div>
+                                {{-- ROLE DAN NAMA PETUGAS --}}
+                                <div class="flex-grow-1">
+                                    <div class="fw-semibold" style="font-size: 13px;">
+                                        {{ strtoupper(str_replace('_', ' ', $progres->role)) }}
+                                    </div>
+                                    <div class="text-secondary mt-1" style="font-size: 12px;">
+                                        <i class="bi bi-person-circle"></i>
+                                        {{ $progres->users?->name ?? '-' }}
+                                    </div>
+                                </div>
 
+                                {{-- WAKTU PENGERJAAN --}}
+                                <div class="text-end flex-shrink-0">
+                                    <div class="fw-semibold" style="font-size: 13px;">
+                                        {{ $progres->created_at->format('H:i') }} WIB
+                                    </div>
+                                    <div class="text-secondary mt-1" style="font-size: 11px;">
+                                        {{ $progres->created_at->translatedFormat('d M Y') }}
+                                    </div>
+                                </div>
                             </div>
-
-                            <div class="flex-grow-1 pb-4">
-
-                                <div class="fw-semibold text-success" style="font-size: 13px;">
-                                    ADMIN CS
-                                </div>
-
-                                <div class="mt-1" style="font-size: 13px;">
-                                    Arnetta
-                                </div>
-
-                                <div class="text-secondary mt-1" style="font-size: 12px;">
-
-                                    <i class="bi bi-clock me-1"></i>
-                                    30/11/2026 · 08:30
-
-                                </div>
-
+                        @empty
+                            <div class="text-center text-secondary py-4" style="font-size: 12px;">
+                                Belum ada progres pesanan.
                             </div>
-
-                        </div>
-
-                        {{-- 02. VERIFIKASI --}}
-                        <div class="d-flex gap-3">
-
-                            <div class="d-flex flex-column align-items-center flex-shrink-0">
-
-                                <div class="rounded-circle bg-success text-white d-flex align-items-center justify-content-center"
-                                    style="width: 28px; height: 28px;">
-
-                                    <i class="bi bi-check-lg"></i>
-
-                                </div>
-
-                                <div class="border-start border-2 flex-grow-1"></div>
-
-                            </div>
-
-                            <div class="flex-grow-1 pb-4">
-
-                                <div class="fw-semibold text-success" style="font-size: 13px;">
-                                    VERIFIKASI
-                                </div>
-
-                                <div class="text-secondary mt-1" style="font-size: 12px;">
-
-                                    <i class="bi bi-clock me-1"></i>
-                                    30/11/2026 · 08:40
-
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                        {{-- 03. CETAK RESI --}}
-                        <div class="d-flex gap-3">
-
-                            <div class="d-flex flex-column align-items-center flex-shrink-0">
-
-                                <div class="rounded-circle bg-light border text-secondary d-flex align-items-center justify-content-center"
-                                    style="width: 28px; height: 28px;">
-
-                                    <i class="bi bi-printer"></i>
-
-                                </div>
-
-                                <div class="border-start border-2 flex-grow-1"></div>
-
-                            </div>
-
-                            <div class="flex-grow-1 pb-4">
-
-                                <div class="fw-semibold text-secondary" style="font-size: 13px;">
-                                    CETAK RESI
-                                </div>
-
-                                <div class="text-secondary mt-1" style="font-size: 12px;">
-                                    Menunggu
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                        {{-- 04. PACKING --}}
-                        <div class="d-flex gap-3">
-
-                            <div class="d-flex flex-column align-items-center flex-shrink-0">
-
-                                <div class="rounded-circle bg-light border text-secondary d-flex align-items-center justify-content-center"
-                                    style="width: 28px; height: 28px;">
-
-                                    <i class="bi bi-box-seam"></i>
-
-                                </div>
-
-                                <div class="border-start border-2 flex-grow-1"></div>
-
-                            </div>
-
-                            <div class="flex-grow-1 pb-4">
-
-                                <div class="fw-semibold text-secondary" style="font-size: 13px;">
-                                    PACKING
-                                </div>
-
-                                <div class="text-secondary mt-1" style="font-size: 12px;">
-                                    Menunggu
-                                </div>
-
-                            </div>
-
-                        </div>
-
-                        {{-- 05. PENGIRIMAN --}}
-                        <div class="d-flex gap-3">
-
-                            <div class="d-flex flex-column align-items-center flex-shrink-0">
-
-                                <div class="rounded-circle bg-light border text-secondary d-flex align-items-center justify-content-center"
-                                    style="width: 28px; height: 28px;">
-
-                                    <i class="bi bi-truck"></i>
-
-                                </div>
-
-                            </div>
-
-                            <div class="flex-grow-1">
-
-                                <div class="fw-semibold text-secondary" style="font-size: 13px;">
-                                    PENGIRIMAN
-                                </div>
-
-                                <div class="text-secondary mt-1" style="font-size: 12px;">
-                                    Menunggu
-                                </div>
-
-                            </div>
-
-                        </div>
-
+                        @endforelse
                     </div>
-
                 </div>
             </div>
 

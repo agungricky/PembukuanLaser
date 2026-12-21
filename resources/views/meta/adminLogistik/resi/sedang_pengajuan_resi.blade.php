@@ -1,7 +1,6 @@
 @extends('meta.layout.index')
 @section('content')
     <div class="bg-white rounded-2 p-3 small">
-
         @if (session('success') || session('error'))
             <div class="alert alert-{{ session('success') ? 'success' : 'danger' }} py-2 px-3 mb-3" role="alert">
                 <i class="bi bi-{{ session('success') ? 'check-circle' : 'exclamation-triangle' }} me-1"></i>
@@ -109,32 +108,6 @@
                 <table id="tableDataView" class="table table-sm table-hover align-middle w-100 mb-0">
                     <thead class="table-light">
                         <tr class="small">
-                            <th class="text-center py-2">
-                                <div class="dropdown">
-                                    <button type="button"
-                                        class="btn btn-sm bg-secondary-subtle text-dark border-0 dropdown-toggle px-2 py-1"
-                                        data-bs-toggle="dropdown" aria-expanded="false">
-                                        <i class="bi bi-check2-all"></i>
-                                    </button>
-                                    <ul class="dropdown-menu shadow-sm py-1">
-                                        <li>
-                                            <button type="button" class="dropdown-item" data-proses="semua">
-                                                <i class="bi bi-check2-all text-primary me-2"></i>Pilih Semua
-                                            </button>
-                                        </li>
-                                        <li>
-                                            <button type="button" class="dropdown-item" data-proses="pengajuan">
-                                                <i class="bi bi-send-fill text-success me-2"></i>Pengajuan
-                                            </button>
-                                        </li>
-                                        <li>
-                                            <button type="button" class="dropdown-item" data-proses="proses">
-                                                <i class="bi bi-clock-fill text-warning me-2"></i>Sedang Dikerjakan
-                                            </button>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </th>
                             <th class="py-2">BATAS KIRIM</th>
                             <th class="py-2">NO. PESANAN</th>
                             <th class="py-2">NAMA PEMBELI</th>
@@ -162,24 +135,16 @@
         <div class="modal-dialog modal-sm modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header py-2">
-                    <h6 class="modal-title">
-                        Pengajuan Resi
-                    </h6>
+                    <h6 class="modal-title">Pengajuan Resi</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup">
                     </button>
                 </div>
 
                 <div class="modal-body small">
-                    <div class="text-muted mb-2">
-                        Jumlah pesanan yang dipilih
-                    </div>
+                    <div class="text-muted mb-2">Jumlah pesanan yang dipilih</div>
                     <div class="bg-light border rounded p-3">
-                        <span class="fs-5 fw-semibold" id="jumlahPengajuan">
-                            0
-                        </span>
-                        <span class="text-muted">
-                            pesanan
-                        </span>
+                        <span class="fs-5 fw-semibold" id="jumlahPengajuan">0</span>
+                        <span class="text-muted">pesanan</span>
                     </div>
                     <div class="text-muted mt-3">
                         Pastikan informasi pesanan sudah benar
@@ -205,9 +170,7 @@
         <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header py-2">
-                    <h6 class="modal-title" id="modalDetailPesananLabel">
-                        Detail Pesanan
-                    </h6>
+                    <h6 class="modal-title" id="modalDetailPesananLabel">Detail Pesanan</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup">
                     </button>
                 </div>
@@ -302,7 +265,6 @@
                 let searchTimer;
                 const selectedIds = new Set();
 
-                // FILTER PENCARIAN
                 $('#filterCari').on('input', function() {
                     const keyword = $(this).val();
 
@@ -313,19 +275,16 @@
                     }, 350);
                 });
 
-                // FILTER CS DAN TANGGAL
                 $('#filterCS, #filterTanggal').on('change', function() {
                     clearTimeout(searchTimer);
                     selectedIds.clear();
                     table.search($('#filterCari').val()).draw();
                 });
 
-                // LIMIT DATA
                 $('#filterLimit').on('change', function() {
                     table.page.len(Number($(this).val())).draw();
                 });
 
-                // RESET FILTER
                 $('#btnReset').on('click', function() {
                     clearTimeout(searchTimer);
                     $('#filterCari, #filterCS, #filterTanggal').val('');
@@ -335,6 +294,214 @@
                         [1, 'desc']
                     ]).draw();
                 });
+
+                // DATATABLE
+                const table = $('#tableDataView').DataTable({
+                    processing: false,
+                    serverSide: true,
+                    searching: true,
+                    ordering: true,
+                    autoWidth: false,
+                    lengthChange: false,
+                    pageLength: 10,
+                    dom: 'rt',
+                    order: [
+                        [1, 'asc']
+                    ],
+                    ajax: {
+                        url: "{{ route('meta.kelolaResi.json', ['proses' => 'proses']) }}",
+                        type: 'GET',
+                        data: function(d) {
+                            $('#tableLoading').removeClass('is-hidden').attr('aria-hidden', 'false');
+                            $('.meta-table-wrap').attr('aria-busy', 'true');
+                            d.cs = $('#filterCS').val();
+                            d.tanggal = $('#filterTanggal').val();
+                            $('#tableError').addClass('d-none').text('');
+                        },
+                        dataSrc: function(response) {
+                            return response.data;
+                        },
+                        error: function(xhr) {
+                            $('#tableLoading').addClass('is-hidden').attr('aria-hidden', 'true');
+                            $('.meta-table-wrap').attr('aria-busy', 'false');
+                            $('#tableError').removeClass('d-none')
+                                .text('Gagal memuat data pesanan. Silakan coba kembali.');
+                        }
+                    },
+                    columns: [
+                        // BATAS KIRIM
+                        {
+                            data: 'batas_kirim_at',
+                            name: 'batas_kirim_at',
+                            searchable: false,
+                            className: 'px-2 py-2',
+                            render: function(data, type) {
+                                if (type !== 'display') return data;
+                                if (!data) return '-';
+
+                                const batasKirim = data.substring(0, 10);
+                                const hariIni = new Date().toLocaleDateString('sv-SE', {
+                                    timeZone: 'Asia/Jakarta'
+                                });
+                                const tanggal = batasKirim.split('-').reverse().join('/');
+                                const badge = batasKirim < hariIni ?
+                                    '<span class="badge bg-danger text-white fw-medium">TERLAMBAT</span>' :
+                                    '';
+
+                                return `
+                                    <div class="d-flex flex-column align-items-start gap-1">
+                                        <span>${tanggal}</span>
+                                        ${badge}
+                                    </div>
+                                `;
+                            }
+                        },
+                        // NOMOR PESANAN
+                        {
+                            data: 'no_pesanan',
+                            name: 'no_pesanan',
+                            className: 'px-2 py-2',
+                            render: function(data) {
+                                return $('<span>', {
+                                    class: 'fw-semibold',
+                                    text: data ?? '-'
+                                }).prop('outerHTML');
+                            }
+                        },
+                        // NAMA PEMBELI
+                        {
+                            data: 'nama_pembeli',
+                            name: 'nama_pembeli',
+                            defaultContent: '-',
+                            className: 'px-2 py-2',
+                            render: function(data) {
+                                const nama = data ?
+                                    data.toLowerCase().replace(/\b\w/g, huruf => huruf.toUpperCase()) :
+                                    '-';
+                                return $('<span>').text(nama).prop('outerHTML');
+                            }
+                        },
+                        // NAMA CS
+                        {
+                            data: 'user.name',
+                            name: 'user.name',
+                            defaultContent: '-',
+                            orderable: false,
+                            searchable: false,
+                            className: 'px-2 py-2',
+                            render: function(data) {
+                                const nama = data ?
+                                    data.toLowerCase().replace(/\b\w/g, huruf => huruf.toUpperCase()) :
+                                    '-';
+                                return $('<span>').text(nama).prop('outerHTML');
+                            }
+                        },
+                        // PEMBAYARAN
+                        {
+                            data: 'bukti_pembayaran.jenis_transaksi',
+                            name: 'jenis_transaksi',
+                            orderable: false,
+                            searchable: false,
+                            className: 'px-2 py-2 text-center',
+                            render: function(data) {
+                                const jenis = (data ?? '-').toUpperCase();
+                                const warna = {
+                                    'COD': 'text-warning fw-bold bg-warning-subtle',
+                                    'NON-COD': 'text-success fw-bold bg-success-subtle',
+                                    'DP': 'text-primary fw-bold bg-primary-subtle'
+                                } [jenis] ?? 'text-secondary fw-bold bg-secondary-subtle';
+
+                                return $('<span>', {
+                                    class: `badge fw-medium ${warna}`,
+                                    text: jenis
+                                }).prop('outerHTML');
+                            }
+                        },
+                        // STATUS
+                        {
+                            data: 'status',
+                            name: 'status',
+                            orderable: false,
+                            searchable: false,
+                            className: 'px-2 py-2',
+                            render: function(data, type, row) {
+                                const produk = Array.isArray(row?.pesanan_per_produk) ? row
+                                    .pesanan_per_produk : [];
+                                const belumDikerjakan = produk.some(function(item) {
+                                    return item.editor_id == null && item
+                                        .pengerjaan_editor_at == null;
+                                });
+                                const semuaSelesai = produk.length > 0 && produk.every(function(item) {
+                                    return item.editor_id != null && item
+                                        .pengerjaan_editor_at != null;
+                                });
+                                const sedangDikerjakan = produk.some(function(item) {
+                                    return item.editor_id != null && item
+                                        .pengerjaan_editor_at == null;
+                                });
+                                const status = belumDikerjakan ? 'belum' :
+                                    semuaSelesai ? 'pengajuan' :
+                                    sedangDikerjakan ? 'proses' : 'belum';
+
+                                if (status === 'pengajuan') {
+                                    return '<span class="badge bg-success-subtle text-success fw-medium">Pengajuan</span>';
+                                }
+
+                                if (status === 'proses') {
+                                    return '<span class="badge bg-warning-subtle text-warning-emphasis fw-medium">Dikerjakan</span>';
+                                }
+
+                                return '<span class="badge bg-danger text-white fw-medium">Belum Dikerjakan</span>';
+                            }
+                        },
+                        // AKSI
+                        {
+                            data: 'id',
+                            orderable: false,
+                            searchable: false,
+                            className: 'text-center px-2 py-2',
+                            render: function(data, type, row) {
+                                return $('<button>', {
+                                    type: 'button',
+                                    class: 'btn btn-sm text-primary border border-primary fw-medium btn-detail pesanan-proses-rincian',
+                                    'data-id': data,
+                                    'data-pesanan': row.no_pesanan
+                                }).html(`
+                                    <i class="bi bi-eye"></i>
+                                    Detail
+                                `).prop('outerHTML');
+                            }
+                        }
+                    ],
+                    language: {
+                        processing: '',
+                        emptyTable: 'Tidak ada pesanan yang perlu diajukan resi.',
+                        zeroRecords: 'Pesanan tidak ditemukan.'
+                    },
+                    drawCallback: function() {
+                        const api = this.api();
+                        $('#tableLoading').addClass('is-hidden').attr('aria-hidden', 'true');
+                        $('.meta-table-wrap').attr('aria-busy', 'false');
+                        updateTableInfo(api, '#tableInfo', '#footerInfo');
+                        renderPagination(api, '#paginationTable');
+
+                        $('#tableDataView .check-item').each(function() {
+                            const id = String($(this).val());
+                            const disabled = $(this).prop('disabled');
+                            const checked = !disabled && selectedIds.has(id);
+
+                            if (disabled) selectedIds.delete(id);
+
+                            $(this).prop('checked', checked);
+                            $(this).closest('tr').toggleClass('table-primary', checked);
+                        });
+
+                        $('#selectedCount').text(selectedIds.size ? `(${selectedIds.size})` : '');
+                        $('#btnAjukanResi').prop('disabled', !selectedIds.size);
+                    }
+                });
+
+
 
                 // PILIH PESANAN BERDASARKAN STATUS PADA HALAMAN AKTIF
                 $('#tableDataView').on('click', '.dropdown-menu [data-proses]', function(event) {
@@ -346,7 +513,8 @@
                     $('#tableDataView .check-item').each(function() {
                         const id = String($(this).val());
                         const status = $(this).attr('data-status');
-                        const isEligible = statusFilter === 'semua' ? status !== 'belum' : status === statusFilter;
+                        const isEligible = statusFilter === 'semua' ? status !== 'belum' : status ===
+                            statusFilter;
                         const checked = isEligible && !$(this).prop('disabled');
 
                         $(this).prop('checked', checked);
@@ -451,22 +619,26 @@
 
                     if (!rowData) return;
 
-                    const produkList = Array.isArray(rowData.pesanan_per_produk) ? rowData.pesanan_per_produk : [];
+                    const produkList = Array.isArray(rowData.pesanan_per_produk) ? rowData.pesanan_per_produk :
+                        [];
                     $('#detailNoPesanan').text(rowData.no_pesanan ?? '-');
                     $('#detailNamaPembeli').text(rowData.nama_pembeli ?? '-');
                     $('#detailJumlahProduk').text(produkList.length);
 
-                    let detailHtml = '<tr><td colspan="6" class="text-center text-muted">Belum ada data produk.</td></tr>';
+                    let detailHtml =
+                        '<tr><td colspan="6" class="text-center text-muted">Belum ada data produk.</td></tr>';
 
                     if (produkList.length) {
                         detailHtml = produkList.map(function(produk, index) {
                             let status = 'Belum dikerjakan';
                             let statusClass = 'bg-secondary-subtle text-secondary-emphasis';
 
-                            if (produk.editor_id !== null && produk.editor_id !== undefined && !produk.pengerjaan_editor_at) {
+                            if (produk.editor_id !== null && produk.editor_id !== undefined && !produk
+                                .pengerjaan_editor_at) {
                                 status = 'Sedang dikerjakan';
                                 statusClass = 'bg-warning-subtle text-warning-emphasis';
-                            } else if (produk.editor_id !== null && produk.editor_id !== undefined && produk.pengerjaan_editor_at) {
+                            } else if (produk.editor_id !== null && produk.editor_id !== undefined &&
+                                produk.pengerjaan_editor_at) {
                                 status = 'Selesai';
                                 statusClass = 'bg-success-subtle text-success';
                             }
@@ -488,244 +660,8 @@
                     bootstrap.Modal.getOrCreateInstance($('#modalDetailPesanan')[0]).show();
                 });
 
-                // DATATABLE
-                const table = $('#tableDataView').DataTable({
-                    processing: false,
-                    serverSide: true,
-                    searching: true,
-                    ordering: true,
-                    autoWidth: false,
-                    lengthChange: false,
-                    pageLength: 10,
-                    dom: 'rt',
-                    order: [
-                        [1, 'asc']
-                    ],
-                    ajax: {
-                        url: "{{ route('meta.kelolaResi.json', ['proses' => 'sedang']) }}",
-                        type: 'GET',
-                        data: function(d) {
-                            $('#tableLoading').removeClass('is-hidden').attr('aria-hidden', 'false');
-                            $('.meta-table-wrap').attr('aria-busy', 'true');
-                            d.cs = $('#filterCS').val();
-                            d.tanggal = $('#filterTanggal').val();
-                            $('#tableError').addClass('d-none').text('');
-                        },
-                        dataSrc: function(response) {
-                            return response.data;
-                        },
-                        error: function(xhr) {
-                            $('#tableLoading').addClass('is-hidden').attr('aria-hidden', 'true');
-                            $('.meta-table-wrap').attr('aria-busy', 'false');
-                            $('#tableError').removeClass('d-none')
-                                .text('Gagal memuat data pesanan. Silakan coba kembali.');
-                        }
-                    },
-                    columns: [
-                        // CHECKBOX
-                        {
-                            data: 'id',
-                            orderable: false,
-                            searchable: false,
-                            className: 'text-center px-2 py-2',
-                            render: function(data, type, row) {
-                                const produk = Array.isArray(row?.pesanan_per_produk) ? row.pesanan_per_produk : [];
-                                const belumDikerjakan = produk.some(function(item) {
-                                    return item.editor_id == null && item.pengerjaan_editor_at == null;
-                                });
-                                const semuaSelesai = produk.length > 0 && produk.every(function(item) {
-                                    return item.editor_id != null && item.pengerjaan_editor_at != null;
-                                });
-                                const sedangDikerjakan = produk.some(function(item) {
-                                    return item.editor_id != null && item.pengerjaan_editor_at == null;
-                                });
-                                const status = belumDikerjakan ? 'belum' :
-                                    semuaSelesai ? 'pengajuan' :
-                                    sedangDikerjakan ? 'proses' : 'belum';
-                                const disabled = status === 'belum';
-                                const $checkbox = $('<input>', {
-                                    type: 'checkbox',
-                                    class: 'form-check-input check-item',
-                                    value: data
-                                }).attr('data-status', status).prop('disabled', disabled);
 
-                                if (disabled) {
-                                    $checkbox.attr('title', 'Belum dikerjakan');
-                                }
-
-                                return $checkbox.prop('outerHTML');
-                            }
-                        },
-                        // BATAS KIRIM
-                        {
-                            data: 'batas_kirim_at',
-                            name: 'batas_kirim_at',
-                            searchable: false,
-                            className: 'px-2 py-2',
-                            render: function(data, type) {
-                                if (type !== 'display') return data;
-                                if (!data) return '-';
-
-                                const batasKirim = data.substring(0, 10);
-                                const hariIni = new Date().toLocaleDateString('sv-SE', {
-                                    timeZone: 'Asia/Jakarta'
-                                });
-                                const tanggal = batasKirim.split('-').reverse().join('/');
-                                const badge = batasKirim < hariIni ?
-                                    '<span class="badge bg-danger text-white fw-medium">TERLAMBAT</span>' :
-                                    '';
-
-                                return `
-                                    <div class="d-flex flex-column align-items-start gap-1">
-                                        <span>${tanggal}</span>
-                                        ${badge}
-                                    </div>
-                                `;
-                            }
-                        },
-                        // NOMOR PESANAN
-                        {
-                            data: 'no_pesanan',
-                            name: 'no_pesanan',
-                            className: 'px-2 py-2',
-                            render: function(data) {
-                                return $('<span>', {
-                                    class: 'fw-semibold',
-                                    text: data ?? '-'
-                                }).prop('outerHTML');
-                            }
-                        },
-                        // NAMA PEMBELI
-                        {
-                            data: 'nama_pembeli',
-                            name: 'nama_pembeli',
-                            defaultContent: '-',
-                            className: 'px-2 py-2',
-                            render: function(data) {
-                                const nama = data ?
-                                    data.toLowerCase().replace(/\b\w/g, huruf => huruf.toUpperCase()) :
-                                    '-';
-                                return $('<span>').text(nama).prop('outerHTML');
-                            }
-                        },
-                        // NAMA CS
-                        {
-                            data: 'user.name',
-                            name: 'user.name',
-                            defaultContent: '-',
-                            orderable: false,
-                            searchable: false,
-                            className: 'px-2 py-2',
-                            render: function(data) {
-                                const nama = data ?
-                                    data.toLowerCase().replace(/\b\w/g, huruf => huruf.toUpperCase()) :
-                                    '-';
-                                return $('<span>').text(nama).prop('outerHTML');
-                            }
-                        },
-                        // PEMBAYARAN
-                        {
-                            data: 'bukti_pembayaran.jenis_transaksi',
-                            name: 'jenis_transaksi',
-                            orderable: false,
-                            searchable: false,
-                            className: 'px-2 py-2 text-center',
-                            render: function(data) {
-                                const jenis = (data ?? '-').toUpperCase();
-                                const warna = {
-                                    'COD': 'text-warning fw-bold bg-warning-subtle',
-                                    'NON-COD': 'text-success fw-bold bg-success-subtle',
-                                    'DP': 'text-primary fw-bold bg-primary-subtle'
-                                } [jenis] ?? 'text-secondary fw-bold bg-secondary-subtle';
-
-                                return $('<span>', {
-                                    class: `badge fw-medium ${warna}`,
-                                    text: jenis
-                                }).prop('outerHTML');
-                            }
-                        },
-                        // STATUS
-                        {
-                            data: 'status',
-                            name: 'status',
-                            orderable: false,
-                            searchable: false,
-                            className: 'px-2 py-2',
-                            render: function(data, type, row) {
-                                const produk = Array.isArray(row?.pesanan_per_produk) ? row.pesanan_per_produk : [];
-                                const belumDikerjakan = produk.some(function(item) {
-                                    return item.editor_id == null && item.pengerjaan_editor_at == null;
-                                });
-                                const semuaSelesai = produk.length > 0 && produk.every(function(item) {
-                                    return item.editor_id != null && item.pengerjaan_editor_at != null;
-                                });
-                                const sedangDikerjakan = produk.some(function(item) {
-                                    return item.editor_id != null && item.pengerjaan_editor_at == null;
-                                });
-                                const status = belumDikerjakan ? 'belum' :
-                                    semuaSelesai ? 'pengajuan' :
-                                    sedangDikerjakan ? 'proses' : 'belum';
-
-                                if (status === 'pengajuan') {
-                                    return '<span class="badge bg-success-subtle text-success fw-medium">Pengajuan</span>';
-                                }
-
-                                if (status === 'proses') {
-                                    return '<span class="badge bg-warning-subtle text-warning-emphasis fw-medium">Dikerjakan</span>';
-                                }
-
-                                return '<span class="badge bg-danger text-white fw-medium">Belum Dikerjakan</span>';
-                            }
-                        },
-                        // AKSI
-                        {
-                            data: 'id',
-                            orderable: false,
-                            searchable: false,
-                            className: 'text-center px-2 py-2',
-                            render: function(data, type, row) {
-                                return $('<button>', {
-                                    type: 'button',
-                                    class: 'btn btn-sm text-primary border border-primary fw-medium btn-detail pesanan-proses-rincian',
-                                    'data-id': data,
-                                    'data-pesanan': row.no_pesanan
-                                }).html(`
-                                    <i class="bi bi-eye"></i>
-                                    Detail
-                                `).prop('outerHTML');
-                            }
-                        }
-                    ],
-                    language: {
-                        processing: '',
-                        emptyTable: 'Tidak ada pesanan yang perlu diajukan resi.',
-                        zeroRecords: 'Pesanan tidak ditemukan.'
-                    },
-                    drawCallback: function() {
-                        const api = this.api();
-                        $('#tableLoading').addClass('is-hidden').attr('aria-hidden', 'true');
-                        $('.meta-table-wrap').attr('aria-busy', 'false');
-                        updateTableInfo(api, '#tableInfo', '#footerInfo');
-                        renderPagination(api, '#paginationTable');
-
-                        $('#tableDataView .check-item').each(function() {
-                            const id = String($(this).val());
-                            const disabled = $(this).prop('disabled');
-                            const checked = !disabled && selectedIds.has(id);
-
-                            if (disabled) selectedIds.delete(id);
-
-                            $(this).prop('checked', checked);
-                            $(this).closest('tr').toggleClass('table-primary', checked);
-                        });
-
-                        $('#selectedCount').text(selectedIds.size ? `(${selectedIds.size})` : '');
-                        $('#btnAjukanResi').prop('disabled', !selectedIds.size);
-                    }
-                });
             });
         </script>
     @endpush
 @endsection
-
-
