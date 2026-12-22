@@ -637,6 +637,12 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
     });
 });
 
+Route::get('/push-notification/test', function () {
+    abort_unless(app()->isLocal(), 404);
+
+    return view('firebase.test');
+});
+
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
