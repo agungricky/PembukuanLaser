@@ -21,7 +21,6 @@ class ShopeeService
         }
 
         $hasil = $this->detectShopeePage($text, $idToko);
-
         return array_merge(
             $hasil,
             $this->extractShopeeDeadline($text)

@@ -157,33 +157,20 @@ class PackingPesananController extends Controller
         );
 
         $pesanan = Pesanan::with('toko')
-            ->where(
-                'status',
-                'proses'
-            )
+            ->where('status', 'proses')
             ->where(function ($q) use ($kode) {
-                $q->where(
-                    'no_resi',
-                    $kode
-                )
-                    ->orWhere(
-                        'no_pesanan',
-                        $kode
-                    );
+                $q->where('no_resi', $kode)
+                    ->orWhere('no_pesanan', $kode);
             })
             ->first();
+        
+        $ResiGabungan = Pesanan::where('no_resi', $pesanan->no_resi)->count();
 
         if (! $pesanan) {
             $pesananLama = Pesanan::where(
                 function ($q) use ($kode) {
-                    $q->where(
-                        'no_resi',
-                        $kode
-                    )
-                        ->orWhere(
-                            'no_pesanan',
-                            $kode
-                        );
+                    $q->where('no_resi', $kode)
+                        ->orWhere('no_pesanan', $kode);
                 }
             )->first();
 
@@ -200,78 +187,67 @@ class PackingPesananController extends Controller
             ], 404);
         }
 
-        DB::transaction(
-            function () use ($pesanan) {
-                $pesanan->status = 'kirim';
-                $pesanan->id_user_kirim = Auth::id();
-                $pesanan->tanggal_kirim = now();
-                $pesanan->save();
 
-                progres_pesanan::create([
-                    'no_pesanan' => $pesanan->no_pesanan,
-                    'role' => 'dikirim',
-                    'user_id' => Auth::id(),
-                ]);
+        DB::transaction(
+            function () use ($ResiGabungan, $pesanan) {
+                if ($ResiGabungan <= 1) {
+                    $pesanan->status = 'kirim';
+                    $pesanan->id_user_kirim = Auth::id();
+                    $pesanan->tanggal_kirim = now();
+                    $pesanan->save();
+
+                    progres_pesanan::create([
+                        'no_pesanan' => $pesanan->no_pesanan,
+                        'role' => 'dikirim',
+                        'user_id' => Auth::id(),
+                    ]);
+                } else {
+                    $noResi = Pesanan::where('no_resi', $pesanan->no_resi)->get();
+                    foreach ($noResi as $value) {
+                        Pesanan::where('no_pesanan', $value->no_pesanan)->update([
+                            'status' => 'kirim',
+                            'id_user_kirim' => Auth::id(),
+                            'tanggal_kirim' => now(),
+                        ]);
+
+                        progres_pesanan::create([
+                            'no_pesanan' => $value->no_pesanan,
+                            'role' => 'dikirim',
+                            'user_id' => Auth::id(),
+                        ]);
+                    }
+                }
             }
         );
 
-        $ekspedisi =
-            $this->detectEkspedisi(
-                $pesanan->kurir
-            );
-
-        $sisaProses = Pesanan::where(
-            'status',
-            'proses'
-        )->count();
-
-        $hariIni = Pesanan::whereDate(
-            'tanggal_kirim',
-            today()
-        )
-            ->where(
-                'id_user_kirim',
-                Auth::id()
-            )
+        $ekspedisi = $this->detectEkspedisi($pesanan->kurir);
+        $sisaProses = Pesanan::where('status', 'proses')->count();
+        $hariIni = Pesanan::whereDate('tanggal_kirim', today())
+            ->where('id_user_kirim', Auth::id())
             ->count();
 
-        $kurirHariIni =
-            $this->getKurirHariIni();
+        $kurirHariIni = $this->getKurirHariIni();
 
         return response()->json([
             'success' => true,
-
             'message' => "✅ {$pesanan->no_pesanan} berhasil dikirim",
-
             'no_pesanan' => $pesanan->no_pesanan,
-
             'no_resi' => $pesanan->no_resi,
-
-            'scan_time' => $pesanan
-                ->tanggal_kirim
-                ->format('H:i:s'),
-
+            'scan_time' => $pesanan->tanggal_kirim->format('H:i:s'),
             'status' => 'kirim',
-
             'ekspedisi' => $ekspedisi,
-
             'remaining_proses' => $sisaProses,
-
             'hari_ini' => $hariIni,
-
             'kurir_hari_ini' => [
                 'spx' => (int) (
                     $kurirHariIni->spx ?? 0
                 ),
-
                 'jnt' => (int) (
                     $kurirHariIni->jnt ?? 0
                 ),
-
                 'anteraja' => (int) (
                     $kurirHariIni->anteraja ?? 0
                 ),
-
                 'jne' => (int) (
                     $kurirHariIni->jne ?? 0
                 ),
@@ -419,8 +395,8 @@ class PackingPesananController extends Controller
 
         $marketplace = (string) (
             $pesanan
-                ->toko
-                ?->marketplace ?? ''
+            ->toko
+            ?->marketplace ?? ''
         );
 
         $resiPages = $this->getResiPages(
@@ -454,7 +430,7 @@ class PackingPesananController extends Controller
                 ),
                 'print_count' => (int) (
                     $pesanan
-                        ->resi_print_count ?? 0
+                    ->resi_print_count ?? 0
                 ),
                 'first_printed_at' => $pesanan
                     ->resi_printed_at
@@ -464,13 +440,13 @@ class PackingPesananController extends Controller
                     )->format(
                         'd/m/Y H:i:s'
                     )
-                        : null,
+                    : null,
                 'first_printed_by' => $pesanan
                     ->resiPrinter
-                        ? $pesanan
-                            ->resiPrinter
-                            ->name
-                        : null,
+                    ? $pesanan
+                    ->resiPrinter
+                    ->name
+                    : null,
             ],
         ]);
     }
@@ -632,7 +608,7 @@ class PackingPesananController extends Controller
         $tempDirectory = storage_path('app/private/print_temp');
         File::ensureDirectoryExists($tempDirectory);
         $safeNoPesanan = preg_replace('/[^A-Za-z0-9\-_]/', '_', (string) $pesanan->no_pesanan);
-        $tempPath = $tempDirectory.DIRECTORY_SEPARATOR.'resi_'.$safeNoPesanan.'_'.uniqid().'.pdf';
+        $tempPath = $tempDirectory . DIRECTORY_SEPARATOR . 'resi_' . $safeNoPesanan . '_' . uniqid() . '.pdf';
 
         try {
             $pdf = new Fpdi;
@@ -644,7 +620,7 @@ class PackingPesananController extends Controller
                     );
                 }
 
-                $sourcePath = storage_path('app/private/'.ltrim($page->import->path_file, '/'));
+                $sourcePath = storage_path('app/private/' . ltrim($page->import->path_file, '/'));
                 if (! File::exists($sourcePath)) {
                     throw new \Exception(
                         'File PDF sumber tidak ditemukan.'
@@ -654,7 +630,8 @@ class PackingPesananController extends Controller
                 $pdf->setSourceFile($sourcePath);
                 $template = $pdf->importPage((int) $page->halaman);
                 $size = $pdf->getTemplateSize($template);
-                $pdf->AddPage($size['orientation'],
+                $pdf->AddPage(
+                    $size['orientation'],
                     [
                         $size['width'],
                         $size['height'],
@@ -668,36 +645,37 @@ class PackingPesananController extends Controller
             }
 
             $pdf->Output('F', $tempPath);
-            DB::transaction(function () use ($pesanan) {
-                $lockedPesanan = Pesanan::where('no_pesanan', $pesanan->no_pesanan)
-                    ->lockForUpdate()
-                    ->first();
+            DB::transaction(
+                function () use ($pesanan) {
+                    $lockedPesanan = Pesanan::where('no_pesanan', $pesanan->no_pesanan)
+                        ->lockForUpdate()
+                        ->first();
 
-                if (! $lockedPesanan) {
-                    throw new \Exception('Pesanan tidak ditemukan.');
+                    if (! $lockedPesanan) {
+                        throw new \Exception('Pesanan tidak ditemukan.');
+                    }
+
+                    $now = now();
+                    if (! $lockedPesanan->resi_printed_at) {
+                        $lockedPesanan->resi_printed_at = $now;
+                        $lockedPesanan->resi_printed_by = Auth::id();
+                    }
+
+                    $lockedPesanan->resi_last_printed_at = $now;
+                    $lockedPesanan->resi_print_count = ((int) $lockedPesanan->resi_print_count) + 1;
+
+                    PesananPerProduk::where('no_pesanan', $pesanan->no_pesanan)->update([
+                        'status_pesanan' => '1',
+                    ]);
+
+                    progres_pesanan::create([
+                        'no_pesanan' => $pesanan->no_pesanan,
+                        'role' => Auth::user()->role,
+                        'user_id' => Auth::id(),
+                    ]);
+
+                    $lockedPesanan->save();
                 }
-
-                $now = now();
-                if (! $lockedPesanan->resi_printed_at) {
-                    $lockedPesanan->resi_printed_at = $now;
-                    $lockedPesanan->resi_printed_by = Auth::id();
-                }
-
-                $lockedPesanan->resi_last_printed_at = $now;
-                $lockedPesanan->resi_print_count = ((int) $lockedPesanan->resi_print_count) + 1;
-
-                PesananPerProduk::where('no_pesanan', $pesanan->no_pesanan)->update([
-                    'status_pesanan' => '1',
-                ]);
-
-                progres_pesanan::create([
-                    'no_pesanan' => $pesanan->no_pesanan,
-                    'role' => Auth::user()->role,
-                    'user_id' => Auth::id(),
-                ]);
-
-                $lockedPesanan->save();
-            }
             );
 
             return response()
@@ -705,7 +683,7 @@ class PackingPesananController extends Controller
                     $tempPath,
                     [
                         'Content-Type' => 'application/pdf',
-                        'Content-Disposition' => 'inline; filename="RESI_'.$safeNoPesanan.'.pdf"',
+                        'Content-Disposition' => 'inline; filename="RESI_' . $safeNoPesanan . '.pdf"',
                     ]
                 )
                 ->deleteFileAfterSend(true);
@@ -731,15 +709,15 @@ class PackingPesananController extends Controller
                         <h2 style="color:#dc3545;">Gagal Cetak Resi</h2>
                         <p>
                             <strong>Marketplace:</strong>'
-                            .e($marketplace).'
+                    . e($marketplace) . '
                         </p>
                         <p>
                             <strong>No. Pesanan:</strong>
-                            '.e($pesanan->no_pesanan).'
+                            ' . e($pesanan->no_pesanan) . '
                         </p>
                         <p>
                             <strong>Error:</strong>
-                            '.e($e->getMessage()).'
+                            ' . e($e->getMessage()) . '
                         </p>
                     </div>
                 ',
@@ -881,17 +859,14 @@ class PackingPesananController extends Controller
             $fontSize = 25;
             $lineHeight = 10;
             $marginPerRequest = 4;
-
         } elseif ($jumlahRequest === 2) {
             $fontSize = 18;
             $lineHeight = 8;
             $marginPerRequest = 4;
-
         } elseif ($jumlahRequest === 3) {
             $fontSize = 15;
             $lineHeight = 7;
             $marginPerRequest = 3;
-
         } else {
             $fontSize = 12;
             $lineHeight = 6;

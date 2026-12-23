@@ -19,7 +19,6 @@ use Smalot\PdfParser\Parser;
 class ResiImportController extends Controller
 {
     protected ShopeeService $shopeeService;
-
     protected TikTokService $tiktokService;
 
     public function __construct(
@@ -128,6 +127,20 @@ class ResiImportController extends Controller
                 $text = $page->getText();
             } catch (\Throwable $e) {
                 $text = '';
+            }
+
+            // Abaikan halaman yang hanya berisi nomor resi ganda
+            // Terjadi ketika 1 resi punya 2 halaman
+            if ($request->marketplace === 'Shopee' && !empty($preview)) {
+                $previousResi = end($preview)['no_resi'] ?? '';
+
+                if ($previousResi !== '' && trim($text) !== '') {
+                    $sisaText = str_ireplace($previousResi, '', $text);
+
+                    if (trim($sisaText) === '') {
+                        continue;
+                    }
+                }
             }
 
             $hasil = $service->detectPage($text, (int) $request->id_toko);
@@ -259,6 +272,35 @@ class ResiImportController extends Controller
             fn($item) => (int) ($item['halaman'] ?? 0)
         );
 
+        // Menangani pesanan gabungan Shopee dan TikTok
+        if (in_array($dataPreview['marketplace'], ['Shopee', 'Tiktok'], true)) {
+            $nomorResi = $mappings->pluck('no_resi')
+                ->filter(fn($resi) => !empty($resi))
+                ->unique()
+                ->values();
+
+            $resiGabungan = Pesanan::where('id_toko', $idToko)
+                ->whereIn('no_resi', $nomorResi)
+                ->get(['no_pesanan', 'no_resi'])
+                ->groupBy('no_resi');
+
+            $mappings = $mappings->flatMap(function ($page) use ($resiGabungan) {
+                $orders = $resiGabungan->get($page['no_resi'], collect());
+
+                if ($orders->count() > 1 && $orders->contains(
+                    fn($order) => (string) $order->no_pesanan === $page['no_pesanan']
+                )) {
+                    return $orders->map(fn($order) => [
+                        'halaman' => $page['halaman'],
+                        'no_pesanan' => (string) $order->no_pesanan,
+                        'no_resi' => $page['no_resi'],
+                    ]);
+                }
+
+                return [$page];
+            })->unique(fn($page) => $page['halaman'] . '|' . $page['no_pesanan'])->values();
+        }
+
         $orderNumbers = $mappings
             ->pluck('no_pesanan')
             ->unique()
@@ -377,7 +419,7 @@ class ResiImportController extends Controller
         }
 
         $now = now();
-        $directory = 'resi/'. $now->format('Y'). '/'. $now->format('m');
+        $directory = 'resi/' . $now->format('Y') . '/' . $now->format('m');
         $fullDirectory = storage_path('app/private/' . $directory);
         $newName = Str::uuid() . '.pdf';
         $relativePath = $directory . '/' . $newName;

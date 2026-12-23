@@ -725,6 +725,14 @@ class TransaksiService
                 $cekImport['sudah_import']
             )
             ->get()
+            ->unique(function ($item) {
+                $noResi = strtoupper(trim((string) $item->no_resi));
+
+                return $noResi !== ''
+                    ? 'resi:'.$noResi
+                    : 'pesanan:'.$item->no_pesanan;
+            })
+            ->values()
             ->map(function ($item) {
 
                 return [
@@ -736,7 +744,7 @@ class TransaksiService
                     'path_file' => $item->resi_imports?->path_file,
                     'nama_file' => $item->resi_imports?->nama_file,
                 ];
-            });
+        });
 
         $token = (string) Str::uuid();
         $tempFolder = 'temp/resi/'.$token;
