@@ -96,7 +96,7 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
             Route::post('/{chatId}/pesan', 'send')->whereNumber('chatId')->name('send');
             Route::post('/{chatId}/dibaca', 'markRead')->whereNumber('chatId')->name('mark-read');
             Route::get('/{chatId}/mentionable-users', 'mentionableUsers')->whereNumber('chatId')->name('mentionable-users');
-        });
+    });
 
     // ===================== PACKING ===================== //
     Route::middleware(['role:packing'])->group(function () {
@@ -637,12 +637,6 @@ Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
     });
 });
 
-Route::get('/push-notification/test', function () {
-    abort_unless(app()->isLocal(), 404);
-
-    return view('firebase.test');
-});
-
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
@@ -666,6 +660,13 @@ Route::get('/cek-template-editor', function () {
 });
 
 Route::redirect('/', '/login');
+
+Route::get('/push-notification/test', function () {
+    // Batasi akses hanya pada environment lokal
+    abort_unless(app()->isLocal(), 404);
+    return view('firebase.tesNotifFirebase');
+});
+
 // Jadwal Upload TikTok IZA
 Route::get('/jadwal-iza', function () {
     return view('jadwaliza');

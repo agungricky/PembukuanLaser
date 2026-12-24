@@ -129,14 +129,6 @@
         }
 
 
-        /* Sembunyikan seluruh Request Body otomatis */
-        .request-body,
-        [data-testid*="request-body" i],
-        [aria-label="Request Body"],
-        [aria-label="Request body"] {
-            display: none !important;
-        }
-
         .t-doc__sidebar {
             padding-bottom: 55px !important;
         }
@@ -288,6 +280,63 @@
             });
 
             syncingSidebar = false;
+        }
+
+        function attachRequestBodyResizers() {
+            document.querySelectorAll('#app .cm-editor').forEach(editor => {
+                const editableContent = editor.querySelector(
+                    '.cm-content[contenteditable="true"]'
+                );
+
+                if (!editableContent || editor.querySelector(
+                    '.request-body-resize-handle'
+                )) {
+                    return;
+                }
+
+                const handle = document.createElement('div');
+                handle.className = 'request-body-resize-handle';
+                handle.title = 'Tarik untuk mengubah tinggi editor';
+                editor.appendChild(handle);
+
+                handle.addEventListener('pointerdown', event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+
+                    const startY = event.clientY;
+                    const startHeight = editor.getBoundingClientRect().height;
+                    const minHeight = 140;
+                    const maxHeight = Math.floor(window.innerHeight * 0.8);
+
+                    handle.setPointerCapture?.(event.pointerId);
+
+                    const resize = moveEvent => {
+                        const nextHeight = Math.max(
+                            minHeight,
+                            Math.min(
+                                maxHeight,
+                                startHeight + moveEvent.clientY - startY
+                            )
+                        );
+
+                        editor.style.setProperty(
+                            'height',
+                            `${nextHeight}px`,
+                            'important'
+                        );
+                    };
+
+                    const stopResize = () => {
+                        handle.removeEventListener('pointermove', resize);
+                        handle.removeEventListener('pointerup', stopResize);
+                        handle.removeEventListener('pointercancel', stopResize);
+                    };
+
+                    handle.addEventListener('pointermove', resize);
+                    handle.addEventListener('pointerup', stopResize);
+                    handle.addEventListener('pointercancel', stopResize);
+                });
+            });
         }
 
         document.addEventListener('click', event => {
@@ -491,13 +540,6 @@
                             max-width: 100%;
                         }
 
-                        .scalar-api-reference .request-body,
-                        .scalar-api-reference [data-testid*="request-body" i],
-                        .scalar-api-reference [aria-label="Request Body"],
-                        .scalar-api-reference [aria-label="Request body"] {
-                            display: none !important;
-                        }
-
                         .scalar-api-reference {
                             --scalar-font: Arial, sans-serif;
                             --scalar-line-height: 1.45;
@@ -529,6 +571,63 @@
                         .scalar-api-reference :where(pre, code) {
                             font-size: 0.75rem;
                         }
+
+                        /* Editor Request Body dapat diubah tingginya secara vertikal. */
+                        .scalar-api-reference .cm-editor {
+                            height: 260px !important;
+                            min-height: 140px !important;
+                            max-height: 80vh !important;
+                            pointer-events: auto !important;
+                            overflow: hidden !important;
+                            position: relative !important;
+                        }
+
+                        .scalar-api-reference .request-body-resize-handle {
+                            position: absolute;
+                            z-index: 20;
+                            right: 0;
+                            bottom: 0;
+                            left: 0;
+                            height: 12px;
+                            cursor: ns-resize;
+                            touch-action: none;
+                            background: linear-gradient(
+                                to bottom,
+                                transparent 0%,
+                                rgba(148, 163, 184, 0.45) 100%
+                            );
+                        }
+
+                        .scalar-api-reference .request-body-resize-handle:hover {
+                            background: rgba(59, 130, 246, 0.45);
+                        }
+
+                        .scalar-api-reference .cm-editor .cm-scroller {
+                            height: auto !important;
+                            min-height: 0 !important;
+                            max-height: none !important;
+                            overflow-y: auto !important;
+                            overflow-x: auto !important;
+                        }
+
+                        .scalar-api-reference .cm-editor .cm-content {
+                            max-height: none !important;
+                            min-height: 100px !important;
+                        }
+
+                        .scalar-api-reference textarea {
+                            overflow-y: auto !important;
+                            overflow-x: auto !important;
+                            scrollbar-width: auto !important;
+                            -ms-overflow-style: auto !important;
+                        }
+
+                        .scalar-api-reference .cm-editor .cm-scroller::-webkit-scrollbar,
+                        .scalar-api-reference textarea::-webkit-scrollbar {
+                            display: block !important;
+                            width: 8px !important;
+                            height: 8px !important;
+                        }
                     `,
 
                     // Urutkan daftar API Tags dan endpoint di sidebar Scalar.
@@ -552,6 +651,17 @@
                         );
                     }
                 });
+
+                const editorObserver = new MutationObserver(() => {
+                    window.requestAnimationFrame(attachRequestBodyResizers);
+                });
+
+                editorObserver.observe(container, {
+                    childList: true,
+                    subtree: true
+                });
+
+                attachRequestBodyResizers();
 
             } catch (error) {
 

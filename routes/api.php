@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
 use App\Http\Controllers\Api\MengantarController;
 use App\Http\Controllers\Api\MengantarWebhookController;
+use App\Http\Controllers\Api\PushNotificationController;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 Route::post('/login', [AuthController::class, 'login'])->name('api.login');
 Route::get('/file', [FileGatorController::class, 'show'])
@@ -26,6 +28,13 @@ Route::prefix('webhooks')->name('webhooks.')->group(function () {
         ->middleware('throttle:60,1')
         ->name('mengantar');
 });
+
+Route::post('/notifications/send', [PushNotificationController::class, 'send'])
+    ->middleware([
+        'auth:sanctum',
+        'role:all'
+    ])
+    ->withoutMiddleware(EnsureFrontendRequestsAreStateful::class);
 
 Route::middleware(['auth:sanctum'])->name('api.')->group(function () {
     // Auth
