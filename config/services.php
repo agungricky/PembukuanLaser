@@ -39,4 +39,28 @@ return [
         'path' => env('QPDF_PATH', 'qpdf'),
     ],
 
+    'filegator' => [
+        'url' => env('FILEGATOR_URL'),
+        'username' => env('FILEGATOR_USERNAME'),
+        'password' => env('FILEGATOR_PASSWORD'),
+    ],
+
+    'wilayah' => [
+        'url' => env('WILAYAH_URL'),
+    ],
+
+    'google_sheets' => [
+        'webhook_url' => env('GOOGLE_SHEETS_WEBHOOK_URL'),
+        'secret' => env('GOOGLE_SHEETS_SECRET'),
+        'spreadsheet_url' => env('GOOGLE_SHEETS_URL'),
+        'tab' => env('GOOGLE_SHEETS_TAB', 'Sheet1'),
+    ],
+
+    'mengantar' => [
+        'base_url' => env('MENGANTAR_BASE_URL'),
+        'api_key' => env('MENGANTAR_API_KEY'),
+        'webhook_secret' => env('MENGANTAR_WEBHOOK_SECRET'),
+        'webhook_environment' => env('MENGANTAR_WEBHOOK_ENVIRONMENT'),
+        'webhook_tolerance' => (int) env('MENGANTAR_WEBHOOK_TOLERANCE', 300),
+    ],
 ];

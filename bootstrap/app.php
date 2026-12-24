@@ -12,16 +12,23 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withBroadcasting(
+        __DIR__.'/../routes/channels.php',
+        [
+            'prefix' => 'api',
+            'middleware' => ['api', 'auth:sanctum'],
+        ],
+    )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->statefulApi();
+
         $middleware->alias([
             'auth.middleware' => \App\Http\Middleware\AuthMiddleware::class,
             'role' => \App\Http\Middleware\RoleOnly::class,
         ]);
-
         $middleware->api(append: [
             RestrictDeveloperTrialToken::class,
         ]);
-
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

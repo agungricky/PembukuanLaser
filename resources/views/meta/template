@@ -1,0 +1,4 @@
+@extends('meta.layout.index')
+@section('content')
+
+@endsection
