@@ -95,14 +95,14 @@ Route::middleware(['web', 'auth'])->group(function () {
                 // ajax toko berdasarkan marketplace
                 Route::get('get-toko/{market}', 'getTokoByMarketplace')->name('pesanan.getToko');
                 Route::get('pesanan-detail/{id}', 'pesananDetail')->name('pesanan.detail');
-            });
+        });
 
         Route::prefix('resi')->controller(ResiImportController::class)
             ->group(function () {
                 Route::get('/import', 'index')->name('resi.import');
                 Route::post('/preview', 'preview')->name('resi.preview');
                 Route::post('/simpan', 'store')->name('resi.store');
-            });
+        });
 
         // Rincian
         Route::controller(PesananDetailController::class)
@@ -110,13 +110,13 @@ Route::middleware(['web', 'auth'])->group(function () {
                 // Detail Rincian
                 Route::get('pesanan/{no_pesanan}', 'show')->name('pesanan.show');
                 Route::put('pesanan/{no_pesanan}', 'update')->name('pesanan.update');
-            });
+        });
 
         // Pesanan Resource
         Route::resource('pesanan', PesananController::class)
             ->except([
                 'show',
-            ]);
+        ]);
 
         // Perlu Dikirim
         Route::view('/perlu-dikirim', 'pesanan.perlu_dikirim')->name('pesanan.perludikirim');

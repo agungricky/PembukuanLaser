@@ -22,13 +22,9 @@ use Yajra\DataTables\Facades\DataTables;
 class TransaksiService
 {
     private $resi;
-
     private $pdf;
-
     private $stokProduk;
-
     private $produkPerPesanan;
-
     public function detailpesanan($filter, $sku)
     {
         if ($filter === 'siapkan') {
@@ -133,8 +129,8 @@ class TransaksiService
             )
             ->get();
 
-        
-            // STOK
+
+        // STOK
         $semuaSku = $antrian
             ->pluck('sku')
             ->filter()
@@ -235,12 +231,12 @@ class TransaksiService
                     $q->where(
                         'pesanan.no_pesanan',
                         'like',
-                        '%'.$keyword.'%'
+                        '%' . $keyword . '%'
                     )
                         ->orWhere(
                             'pesanan.input_at',
                             'like',
-                            '%'.$keyword.'%'
+                            '%' . $keyword . '%'
                         );
                 });
             })
@@ -255,7 +251,7 @@ class TransaksiService
                             $q->where(
                                 'sku',
                                 'like',
-                                $keyword.'%'
+                                $keyword . '%'
                             );
                         }
                     );
@@ -270,7 +266,7 @@ class TransaksiService
                         $q->where(
                             'no_resi',
                             'like',
-                            $keyword.'%'
+                            $keyword . '%'
                         )
                             ->orWhereHas(
                                 'toko',
@@ -278,7 +274,7 @@ class TransaksiService
                                     $toko->where(
                                         'nama_toko',
                                         'like',
-                                        '%'.$keyword.'%'
+                                        '%' . $keyword . '%'
                                     );
                                 }
                             );
@@ -442,7 +438,7 @@ class TransaksiService
                             $q->where(
                                 'sku',
                                 'like',
-                                $keyword.'%'
+                                $keyword . '%'
                             );
                         }
                     );
@@ -459,7 +455,7 @@ class TransaksiService
                             $q->where(
                                 'nama_toko',
                                 'like',
-                                '%'.$keyword.'%'
+                                '%' . $keyword . '%'
                             );
                         }
                     );
@@ -637,14 +633,13 @@ class TransaksiService
                 'success' => true,
                 'message' => 'Status berhasil diperbarui.',
             ]);
-
         } catch (Exception $e) {
 
             DB::rollBack();
 
             return response()->json([
                 'success' => false,
-                'message' => 'Gagal memperbarui status: '.$e->getMessage(),
+                'message' => 'Gagal memperbarui status: ' . $e->getMessage(),
             ], 500);
         }
     }
@@ -671,7 +666,7 @@ class TransaksiService
 
     public function previewResi($token)
     {
-        $folder = 'temp/resi/'.$token;
+        $folder = 'temp/resi/' . $token;
         if (! Storage::disk('local')->exists($folder)) {
             abort(404, 'Folder resi tidak ditemukan.');
         }
@@ -724,17 +719,14 @@ class TransaksiService
                 'no_pesanan',
                 $cekImport['sudah_import']
             )
+            ->orderBy('resi_import_id')
+            ->orderBy('halaman')
             ->get()
             ->unique(function ($item) {
-                $noResi = strtoupper(trim((string) $item->no_resi));
-
-                return $noResi !== ''
-                    ? 'resi:'.$noResi
-                    : 'pesanan:'.$item->no_pesanan;
+                return $item->resi_import_id . ':' . $item->halaman;
             })
             ->values()
             ->map(function ($item) {
-
                 return [
                     'id' => $item->id,
                     'no_pesanan' => $item->no_pesanan,
@@ -744,10 +736,10 @@ class TransaksiService
                     'path_file' => $item->resi_imports?->path_file,
                     'nama_file' => $item->resi_imports?->nama_file,
                 ];
-        });
+            });
 
         $token = (string) Str::uuid();
-        $tempFolder = 'temp/resi/'.$token;
+        $tempFolder = 'temp/resi/' . $token;
         Storage::disk('local')->makeDirectory(
             $tempFolder
         );
@@ -797,13 +789,13 @@ class TransaksiService
         $pdf->SetFont('Helvetica', '', 8);
 
         $pdf->Cell(25, 5, 'TANGGAL', 0, 0);
-        $pdf->Cell(0, 5, ': '.now()->format('d-m-Y H:i'), 0, 1);
+        $pdf->Cell(0, 5, ': ' . now()->format('d-m-Y H:i'), 0, 1);
 
         $pdf->Cell(25, 5, 'CETAK BY', 0, 0);
-        $pdf->Cell(0, 5, ': '.strtoupper(Auth::user()->name ?? '-'), 0, 1);
+        $pdf->Cell(0, 5, ': ' . strtoupper(Auth::user()->name ?? '-'), 0, 1);
 
         $pdf->Cell(25, 5, 'KETERANGAN', 0, 0);
-        $pdf->Cell(0, 5, ': '.strtoupper($request->alasan_export ?? '-'), 0, 1);
+        $pdf->Cell(0, 5, ': ' . strtoupper($request->alasan_export ?? '-'), 0, 1);
 
         if ($request->typeCetak && $request->typeCetak != 'clear') {
 
@@ -818,7 +810,7 @@ class TransaksiService
             // kotak stempel
             $pdf->Rect($xStempel, $yStempel, $lebarStempel, $tinggiStempel);
             $pdf->SetFont('Helvetica', 'B', 7);
-            $textStempel = 'CETAK PRODUK '.strtoupper($request->typeCetak);
+            $textStempel = 'CETAK PRODUK ' . strtoupper($request->typeCetak);
             $tinggiBaris = 4;
             $pdf->SetXY($xStempel, $yStempel + 2.5);
             $pdf->MultiCell($lebarStempel, $tinggiBaris, $textStempel, 0, 'C');
@@ -842,7 +834,7 @@ class TransaksiService
             $namaProduk = implode(
                 "\n",
                 array_map(
-                    fn ($row) => implode(' ', $row),
+                    fn($row) => implode(' ', $row),
                     $barisNama
                 )
             );
@@ -911,7 +903,7 @@ class TransaksiService
                 $yVariasi = $y + ($jumlahBarisNama * $tinggiNama) + $jarakVariasi;
                 $pdf->SetXY($xNama, $yVariasi);
                 $pdf->SetFont('Helvetica', '', 7);
-                $pdf->Cell($lebarNama, $tinggiVariasi, '- '.$variasi, 0, 0, 'L');
+                $pdf->Cell($lebarNama, $tinggiVariasi, '- ' . $variasi, 0, 0, 'L');
             }
 
             // SISA STOK
@@ -959,9 +951,9 @@ class TransaksiService
         $lebarArea = $pdf->GetPageWidth() - $marginKiri - $marginKanan;
         $lebarTotal = $lebarArea / 3;
 
-        $pdf->Cell($lebarTotal, 6, 'TOTAL SKU : '.count($request->kebutuhan), 0, 0, 'C');
-        $pdf->Cell($lebarTotal, 6, 'TOTAL KEBUTUHAN : '.$totalKebutuhan, 0, 0, 'C');
-        $pdf->Cell($lebarTotal, 6, 'TOTAL RESI : '.$request->totalResi, 0, 1, 'C');
+        $pdf->Cell($lebarTotal, 6, 'TOTAL SKU : ' . count($request->kebutuhan), 0, 0, 'C');
+        $pdf->Cell($lebarTotal, 6, 'TOTAL KEBUTUHAN : ' . $totalKebutuhan, 0, 0, 'C');
+        $pdf->Cell($lebarTotal, 6, 'TOTAL RESI : ' . $request->totalResi, 0, 1, 'C');
 
         $pdf->Ln(3);
         $xAwal = $pdf->GetX();
@@ -1031,7 +1023,7 @@ class TransaksiService
         $this->prosesResi();
 
         // SIMPAN PDF
-        $relativePath = $tempFolder.'/preview.pdf';
+        $relativePath = $tempFolder . '/preview.pdf';
         $outputPath = Storage::disk('local')->path($relativePath);
         $pdf->Output('F', $outputPath);
 
@@ -1055,9 +1047,9 @@ class TransaksiService
 
             if ($item['halaman'] < 1 || $item['halaman'] > $pageCount) {
                 throw new Exception(
-                    'Halaman '.$item['halaman']
-                    .' tidak ditemukan pada file '
-                    .$item['nama_file']
+                    'Halaman ' . $item['halaman']
+                        . ' tidak ditemukan pada file '
+                        . $item['nama_file']
                 );
             }
 
@@ -1133,9 +1125,9 @@ class TransaksiService
 
                 $namaProduk = trim(
                     $produk->nama_produk
-                    ?? $produk->nama
-                    ?? $produk->product_name
-                    ?? ''
+                        ?? $produk->nama
+                        ?? $produk->product_name
+                        ?? ''
                 );
 
                 $panjang = mb_strlen($namaProduk);
@@ -1298,7 +1290,6 @@ class TransaksiService
             DB::rollBack();
             throw $th;
         }
-
     }
 
     public function diselesaikanView()
