@@ -17,6 +17,9 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'leader',
+        'platform',
+        'aktif',
     ];
 
     protected $hidden = [
@@ -29,6 +32,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'aktif' => 'boolean',
         ];
     }
 
@@ -89,5 +93,82 @@ class User extends Authenticatable
     public function pencairans()
     {
         return $this->hasMany(Pencairan::class, 'user_id');
+    }
+
+    public function komplain()
+    {
+        return $this->hasMany(Komplain::class, 'user_id');
+    }
+
+    public function metaLeads()
+    {
+        return $this->hasMany(
+            MetaLead::class,
+            'cs_id',
+            'id'
+        );
+    }
+
+    public function metaLeadCSInputs()
+    {
+        return $this->hasMany(
+            MetaLead::class,
+            'cs_input_by',
+            'id'
+        );
+    }
+
+    public function metaLeadAdsInputs()
+    {
+        return $this->hasMany(
+            MetaLead::class,
+            'ads_input_by',
+            'id'
+        );
+    }
+
+    public function metaAdsTopups()
+    {
+        return $this->hasMany(
+            MetaAdsTopup::class,
+            'created_by',
+            'id'
+        );
+    }
+
+    public function metaAdsTopupUpdates()
+    {
+        return $this->hasMany(
+            MetaAdsTopup::class,
+            'updated_by',
+            'id'
+        );
+    }
+
+    public function scopeAktif($query)
+    {
+        return $query->where('aktif', true);
+    }
+
+    public function scopeNonaktif($query)
+    {
+        return $query->where('aktif', false);
+    }
+
+    public function scopeCsMeta($query)
+    {
+        return $query->where('role', 'cs')
+            ->where('platform', 'meta');
+    }
+
+    public function scopeAdvertiserMeta($query)
+    {
+        return $query->where('role', 'advertiser')
+            ->where('platform', 'meta');
+    }
+
+    public function laporanEditor()
+    {
+        return $this->hasMany(LaporanEditor::class, 'user_id', 'id');
     }
 }

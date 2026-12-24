@@ -5,10 +5,11 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\Kategori\KategoriService;
 use Illuminate\Http\Request;
+use Dedoc\Scramble\Attributes\Response;
+
 
 class KategoriController extends Controller
 {
-
     /**
      * Daftar Kategori
      *

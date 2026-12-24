@@ -27,7 +27,7 @@
     <div class="container-fluid">
         <div class="row">
             {{-- SIDEBAR --}}
-            @if(auth()->check())
+            @if (auth()->check())
                 <div class="col-md-2 sidebar">
                     @include('layouts.sidebar')
                 </div>
@@ -55,6 +55,27 @@
                 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
             }
         });
+    </script>
+    <script type="module">
+        // Import the functions you need from the SDKs you need
+        import {
+            initializeApp
+        } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+        // TODO: Add SDKs for Firebase products that you want to use
+        // https://firebase.google.com/docs/web/setup#available-libraries
+
+        // Your web app's Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyDoJnXVeS_0SQw_U8ZM3hCX8EcHSrzT5GI",
+            authDomain: "push-notifikasi-86b21.firebaseapp.com",
+            projectId: "push-notifikasi-86b21",
+            storageBucket: "push-notifikasi-86b21.firebasestorage.app",
+            messagingSenderId: "862834041276",
+            appId: "1:862834041276:web:82479ba4b531121ef40bb9"
+        };
+
+        // Initialize Firebase
+        const app = initializeApp(firebaseConfig);
     </script>
 
     @stack('scripts')

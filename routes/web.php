@@ -3,10 +3,13 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EditorController;
+use App\Http\Controllers\EditorMetaController;
 use App\Http\Controllers\GudangController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IklanController;
 use App\Http\Controllers\kategoriController;
+use App\Http\Controllers\MetaController;
+use App\Http\Controllers\MetaMengantarController;
 use App\Http\Controllers\PackingPesananController;
 use App\Http\Controllers\PembeliController;
 use App\Http\Controllers\PenjualanController;
@@ -24,15 +27,31 @@ use App\Http\Controllers\ResiImportController;
 use App\Http\Controllers\SkuController;
 use App\Http\Controllers\TokoController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\Advertiser\DashboardController as AdvertiserDashboardController;
+use App\Http\Controllers\Advertiser\LeadController as AdvertiserLeadController;
+use App\Http\Controllers\Advertiser\DanaIklanController as AdvertiserDanaIklanController;
+use App\Http\Controllers\Advertiser\PerformaCSController as AdvertiserPerformaCSController;
+use App\Http\Controllers\Advertiser\PerformaProdukController as AdvertiserPerformaProdukController;
+use App\Http\Controllers\Advertiser\RingkasanController as AdvertiserRingkasanController;
+use App\Http\Controllers\Advertiser\PesananController as AdvertiserPesananController;
+use App\Http\Controllers\Api\ChatKlarifikasiPackingController;
+use App\Http\Controllers\Meta\ChatKlarifikasiController;
+use App\Http\Controllers\Api\ChatKlarifikasiMediaController;
+use App\Http\Controllers\Api\MengantarWebhookController;
 use App\Services\Api\DeveloperTrialToken as ApiDeveloperTrialToken;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use App\Support\ApiDocsOverview;
 
+Route::middleware(['web', 'auth', 'auth.middleware'])->group(function () {
 
-Route::middleware(['web', 'auth'])->group(function () {
+    // Endpoint autentikasi private channel Reverb untuk halaman web bersession.
+    Route::post('/broadcasting/auth', function (Request $request) {
+        return Broadcast::auth($request);
+    })->name('broadcasting.auth');
 
     Route::get('/user/{role}', [UserController::class, 'datauser'])->name('user.data');
 
@@ -62,6 +81,21 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::get('/import', [EditorController::class, 'importPage'])->name('import.page');
         Route::post('/import', [EditorController::class, 'importEditor'])->name('import');
         Route::get('/riwayat', [EditorController::class, 'riwayatIndex'])->name('riwayat.index');
+    });
+
+    // Chat klarifikasi untuk editor Meta. Menggunakan controller chat yang sama,
+    // tetapi melalui session web agar dapat dipakai dari halaman editor.
+    Route::middleware(['role:pegawai,editor'])
+        ->prefix('meta/editor/chat-klarifikasi-packing')
+        ->controller(ChatKlarifikasiPackingController::class)
+        ->name('meta.editor.chat.')
+        ->group(function () {
+            Route::get('/pesanan/{noPesanan}', 'findByOrder')->name('find-by-order');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{chatId}', 'show')->whereNumber('chatId')->name('show');
+            Route::post('/{chatId}/pesan', 'send')->whereNumber('chatId')->name('send');
+            Route::post('/{chatId}/dibaca', 'markRead')->whereNumber('chatId')->name('mark-read');
+            Route::get('/{chatId}/mentionable-users', 'mentionableUsers')->whereNumber('chatId')->name('mentionable-users');
     });
 
     // ===================== PACKING ===================== //
@@ -147,7 +181,6 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::prefix('cek')
             ->controller(PesananCekController::class)
             ->group(function () {
-
                 Route::get('/', 'index')->name('pesanan.cek');
                 Route::post('/{no_pesanan}/aktifkan', 'aktifkan')->name('pesanan.cek.aktifkan');
                 Route::post('/{no_pesanan}/selesai', 'selesai')->name('pesanan.cek.selesai');
@@ -177,6 +210,7 @@ Route::middleware(['web', 'auth'])->group(function () {
         Route::get('/produk', [ProdukController::class, 'index'])->name('produk');
     });
 
+    // ===================== GUDANG ===================== //
     Route::middleware(['role:gudang'])->group(function () {
         // Dashboard
         Route::get('/gudang', [GudangController::class, 'gudang'])->name('gudang.index');
@@ -251,63 +285,34 @@ Route::middleware(['web', 'auth'])->group(function () {
     Route::middleware(['auth', 'role:developer'])->group(function () {
         Route::get('/docs/panel', function () {
             $groups = ApiDocsOverview::groups();
-
             $totalEndpoints = $groups->sum('total');
             $totalGroups = $groups->count();
-
             return response()
-                ->view('api.overview', compact(
-                    'groups',
-                    'totalEndpoints',
-                    'totalGroups'
-                ))
+                ->view('api.overview', compact('groups', 'totalEndpoints', 'totalGroups'))
                 ->header('Cache-Control', 'no-store, private');
         })->name('docs.panel');
 
         Route::get('/docs/swagger', function (Request $request) {
-
             $groups = ApiDocsOverview::groups();
-
             $groupKey = $request->query('group');
-
-            // Tanpa group = tampilkan semua endpoint.
             $selectedGroup = null;
             $allowedEndpoints = null;
-
             if ($groupKey !== null) {
-
                 abort_unless(is_string($groupKey), 404);
-
                 $selectedGroup = $groups->firstWhere('key', $groupKey);
-
                 abort_unless($selectedGroup, 404);
-
                 $allowedEndpoints = $selectedGroup['endpoints'];
             }
 
             $token = $request->session()->get('developer_trial_token');
-
             $tokenId = $request->session()->get('developer_trial_token_id');
-
-            $environment = app()->environment('local')
-                ? 'local'
-                : 'production';
-
-            $record = $tokenId
-                ? $request->user()->tokens()->find($tokenId)
-                : null;
-
+            $environment = app()->environment('local') ? 'local' : 'production';
+            $record = $tokenId ? $request->user()->tokens()->find($tokenId) : null;
             $valid = $token
                 && $record
                 && $record->name === 'docs-trial-' . $environment
-                && (
-                    !$record->expires_at
-                    || $record->expires_at->isFuture()
-                )
-                && $request->session()->get(
-                    'developer_trial_environment'
-                ) === $environment;
-
+                && (!$record->expires_at || $record->expires_at->isFuture())
+                && $request->session()->get('developer_trial_environment') === $environment;
             if (!$valid) {
                 $token = ApiDeveloperTrialToken::issue($request);
             }
@@ -322,12 +327,8 @@ Route::middleware(['web', 'auth'])->group(function () {
                 ->header('Cache-Control', 'no-store, private');
         })->name('docs.swagger');
 
-
         Route::post('/docs/logout', function (Request $request) {
-
-            $tokenId = $request->session()
-                ->get('developer_trial_token_id');
-
+            $tokenId = $request->session()->get('developer_trial_token_id');
             if ($tokenId) {
                 $request->user()
                     ->tokens()
@@ -337,12 +338,301 @@ Route::middleware(['web', 'auth'])->group(function () {
             }
 
             Auth::guard('web')->logout();
-
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
             return redirect('/login');
         })->name('docs.logout');
+    });
+
+    // ===================== RINCIAN PESANAN META ===================== //
+    Route::middleware(['role:pegawai,advertiser'])
+        ->prefix('meta')
+        ->controller(MetaController::class)
+        ->name('meta.')
+        ->group(function () {
+            Route::get('/pesanan/rincian/{no_pesanan}', 'rincianPesanan')->name('pesanan.rincian');
+    });
+
+    // ===================== ADMIN META ===================== //
+    Route::middleware(['auth', 'role:pegawai'])->controller(MetaController::class)->group(function () {
+        Route::prefix('meta')->name('meta.')->group(function () {
+            Route::get('/', 'dashboard')->name('dashboard');
+
+            // Halaman Pesanan
+            Route::get('/pesanan/{proses}', 'pesananView')->name('pesanan');
+            Route::get('/pesanan/{proses}/json', 'pesanan')->name('pesanan.json');
+            Route::get('/urgent/json', 'urgent')->name('urgent.json');
+
+            // Halaman Resi
+            Route::get('/resi/{proses}', 'kelolaResi')->name('kelolaResi');
+            Route::get('/resi/{proses}/json', 'kelolaResiJson')->name('kelolaResi.json');
+        });
+
+        Route::prefix('meta/mengantar')->name('meta.mengantar.')->group(function () {
+            // Halaman Pesanan
+            Route::get('/pesanan/create', 'create')->name('create');
+            Route::post('/pesanan', 'store')->name('store');
+
+            // Estimasi Ongkos Kirim
+            Route::get('/ongkos-kirim', 'estimasiOngkosKirim')->name('shippingEstimate');
+
+            // Kelola Alamat Pickup
+            Route::get('/alamat-pickup/cari', 'searchPickupAddress')->name('pickupAddress.search');
+            Route::post('/alamat-pickup', 'storePickupAddress')->name('pickupAddress.store');
+            Route::put('/alamat-pickup/{id}', 'updatePickupAddress')->name('pickupAddress.update');
+            Route::delete('/alamat-pickup/{id}', 'destroyPickupAddress')->name('pickupAddress.destroy');
+
+            // Preview dan Create Order
+            Route::post('/preview-pesanan', 'previewMengantar')->name('preview');
+            Route::post('/buat-pesanan', 'buatPesananMengantar')->name('createOrder');
+        });
+
+
+        Route::post('/webhooks/mengantar', [MengantarWebhookController::class, 'handle'])->name('webhooks.mengantar');
+    });
+
+    // ===================== EDITOR META ===================== //
+    Route::middleware(['auth', 'role:editor'])->prefix('meta/editor')
+        ->controller(EditorMetaController::class)->name('meta.editor.')->group(function () {
+            // Halaman Editor Awal
+            Route::get('/', 'index')->name('ambilPekerjaan');
+
+            // Rincian
+            Route::get('/rincian/{idPerproduk}', 'rincian')->whereNumber('idPerproduk')->name('rincian');
+            Route::post('/rincian/{idPerproduk}/selesai', 'selesaikanTugas')->whereNumber('idPerproduk')
+                ->name('selesaikanTugas');
+
+            // List Pekerjaan
+            Route::get('/{kategori}', 'datapesanan')->whereNumber('kategori')->name('json');;
+            Route::get('/pekerjaan/{kategori}', 'pekerjaan')->whereNumber('kategori')->name('pekerjaan');
+            Route::post('/simpan-pekerjaan', 'simpanPekerjaan')->name('simpanPekerjaan');
+
+            // Sedang diEdit
+            Route::get('/sedang-diedit', 'sedangDiedit')->name('sedangDiedit');
+            Route::get('/sedang-diedit/json', 'dataSedangDiedit')->name('sedangDiedit.json');
+
+            // Selesai diEdit
+            Route::get('/selesai-diedit', 'selesaiDiedit')->name('selesaiDiedit');
+            Route::get('/selesai-diedit/json', 'dataSelesaiDiedit')->name('selesaiDiedit.json');
+            Route::get('/selesai-diedit/{tanggal}', 'selesaiDieditDetail')->name('selesaiDiedit.detail');
+            Route::get('/selesai-diedit/{tanggal}/json', 'dataSelesaiDieditDetail')->name('selesaiDiedit.detail.json');
+
+            // Leader CS
+            Route::get('/ringkasan', 'ringkasanLeader')->name('ringkasanLeader');
+            Route::get('/ringkasan/json', 'ringkasanLeaderJson')->name('ringkasanLeader.json');
+            Route::get('/ringkasan/detail/json', 'ringkasanLeaderDetailJson')->name('ringkasanLeader.detail.json');
+            Route::post('/ringkasan/crate', 'createLaporan')->name('ringkasanLeader.create');
+    });
+
+    // ===================== ADVERTISER META ===================== //
+    Route::middleware(['auth', 'role:advertiser'])
+        ->prefix('advertiser')
+        ->name('advertiser.')
+        ->group(function () {
+
+            // DASHBOARD ADVERTISER
+            Route::get('/', [AdvertiserDashboardController::class, 'index'])
+                ->name('dashboard');
+
+            // DATA DASHBOARD ADVERTISER
+            Route::get('/data', [AdvertiserDashboardController::class, 'data'])
+                ->name('dashboard.data');
+
+            Route::prefix('lead')
+                ->controller(AdvertiserLeadController::class)
+                ->name('lead.')
+                ->group(function () {
+
+                    Route::get('/', 'index')->name('index');
+
+                    Route::get('/data', 'data')->name('data');
+
+                    Route::post('/', 'store')->name('store');
+
+                    Route::get('/riwayat', 'riwayat')
+                        ->name('riwayat');
+                });
+
+            Route::prefix('dana-iklan')
+                ->controller(AdvertiserDanaIklanController::class)
+                ->name('dana-iklan.')
+                ->group(function () {
+
+                    // HALAMAN DANA IKLAN
+                    Route::get('/', 'index')
+                        ->name('index');
+
+                    // DATA DANA IKLAN
+                    Route::get('/data', 'data')
+                        ->name('data');
+
+                    // TAMBAH TOP UP
+                    Route::post('/', 'store')
+                        ->name('store');
+
+                    // UPDATE TOP UP
+                    Route::put('/{id}', 'update')
+                        ->whereNumber('id')
+                        ->name('update');
+
+                    // HAPUS TOP UP
+                    Route::delete('/{id}', 'destroy')
+                        ->whereNumber('id')
+                        ->name('destroy');
+
+                    // LIHAT BUKTI TOP UP
+                    Route::get('/{id}/bukti', 'bukti')
+                        ->whereNumber('id')
+                        ->name('bukti');
+                });
+
+            Route::prefix('performa-cs')
+                ->controller(AdvertiserPerformaCSController::class)
+                ->name('performa-cs.')
+                ->group(function () {
+
+                    // HALAMAN PERFORMA CS
+                    Route::get('/', 'index')
+                        ->name('index');
+
+                    // DATA PERFORMA SELURUH CS
+                    Route::get('/data', 'data')
+                        ->name('data');
+
+                    // HALAMAN DETAIL PERFORMA CS
+                    Route::get('/{id}', 'detail')
+                        ->whereNumber('id')
+                        ->name('detail');
+
+                    // DATA DETAIL PERFORMA CS
+                    Route::get('/{id}/data', 'detailData')
+                        ->whereNumber('id')
+                        ->name('detail.data');
+                });
+
+            Route::prefix('performa-cs')
+                ->controller(AdvertiserPerformaCSController::class)
+                ->name('performa-cs.')
+                ->group(function () {
+
+                    // HALAMAN PERFORMA CS
+                    Route::get('/', 'index')
+                        ->name('index');
+
+
+                    // DATA PERFORMA CS
+                    Route::get('/data', 'data')
+                        ->name('data');
+                });
+
+            Route::prefix('performa-cs')
+                ->controller(AdvertiserPerformaCSController::class)
+                ->name('performa-cs.')
+                ->group(function () {
+
+                    // HALAMAN PERFORMA CS
+                    Route::get('/', 'index')
+                        ->name('index');
+
+
+                    // DATA PERFORMA CS
+                    Route::get('/data', 'data')
+                        ->name('data');
+
+
+                    // HALAMAN DETAIL PERFORMA CS
+                    Route::get('/{id}', 'detail')
+                        ->whereNumber('id')
+                        ->name('detail');
+
+
+                    // DATA DETAIL PERFORMA CS
+                    Route::get('/{id}/data', 'detailData')
+                        ->whereNumber('id')
+                        ->name('detail.data');
+                });
+
+            Route::prefix('performa-produk')
+                ->controller(AdvertiserPerformaProdukController::class)
+                ->name('performa-produk.')
+                ->group(function () {
+
+                    // HALAMAN PERFORMA PRODUK
+                    Route::get('/', 'index')
+                        ->name('index');
+
+                    // DATA PERFORMA PRODUK
+                    Route::get('/data', 'data')
+                        ->name('data');
+                });
+
+            Route::prefix('ringkasan')
+                ->controller(AdvertiserRingkasanController::class)
+                ->name('ringkasan.')
+                ->group(function () {
+                    // HALAMAN RINGKASAN META
+                    Route::get('/', 'index')->name('index');
+
+                    // DATA RINGKASAN META
+                    Route::get('/data', 'data')->name('data');
+
+                    // PERBANDINGAN BULANAN
+                    Route::get('/comparison', 'comparison')->name('comparison');
+                });
+
+            // SEMUA PESANAN ADVERTISER
+            Route::prefix('pesanan')
+                ->controller(AdvertiserPesananController::class)
+                ->name('pesanan.')
+                ->group(function () {
+                    Route::get('/', 'index')->name('index');
+                    Route::get('/data', 'data')->name('data');
+                });
+    });
+
+    // ===================== CHAT KLARIFIKASI META ===================== //
+    Route::prefix('meta/chat-klarifikasi-packing')
+        ->name('meta.chat.')
+        ->group(function () {
+            // Halaman utama
+            Route::get('/', [ChatKlarifikasiController::class, 'index'])->name('index');
+
+            // Media percakapan
+            Route::get('/media/{pesanId}', [ChatKlarifikasiMediaController::class, 'show'])
+                ->whereNumber('pesanId')->name('media');
+
+            Route::controller(ChatKlarifikasiPackingController::class)->group(function () {
+                // Inbox percakapan
+                Route::get('/data', 'index')->name('data');
+
+                // Membuat percakapan
+                Route::post('/', 'store')->name('store');
+
+                // Cari percakapan berdasarkan nomor pesanan
+                Route::get('/pesanan/{noPesanan}', 'findByOrder')->name('find-by-order');
+
+                // Detail percakapan
+                Route::get('/{chatId}', 'show')->whereNumber('chatId')->name('show');
+
+                // Mengirim pesan
+                Route::post('/{chatId}/pesan', 'send')->whereNumber('chatId')->name('send');
+
+                // Menandai pesan dibaca
+                Route::post('/{chatId}/dibaca', 'markRead')->whereNumber('chatId')->name('mark-read');
+
+                // Menyelesaikan percakapan
+                Route::post('/{chatId}/selesai', 'finish')->whereNumber('chatId')->name('finish');
+
+                // Autocomplete mention
+                Route::get('/{chatId}/mentionable-users', 'mentionableUsers')
+                    ->whereNumber('chatId')->name('mentionable-users');
+
+                Route::post('/{chatId}/typing', [ChatKlarifikasiPackingController::class, 'typing'])
+                    ->whereNumber('chatId')
+                    ->middleware('throttle:60,1')
+                    ->name('typing');
+            });
     });
 });
 
@@ -364,14 +654,19 @@ Route::get('/cek-template-editor', function () {
         'path' => $path,
         'exists' => file_exists($path),
         'readable' => is_readable($path),
-        'size' => file_exists($path)
-            ? filesize($path)
-            : null,
+        'size' => file_exists($path) ? filesize($path) : null,
     ];
 });
 
 
 Route::redirect('/', '/login');
+
+Route::get('/push-notification/test', function () {
+    // Batasi akses hanya pada environment lokal
+    abort_unless(app()->isLocal(), 404);
+    return view('firebase.tesNotifFirebase');
+});
+
 // Jadwal Upload TikTok IZA
 Route::get('/jadwal-iza', function () {
     return view('jadwaliza');

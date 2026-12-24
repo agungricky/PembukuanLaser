@@ -3,21 +3,19 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Pesanan extends Model
 {
     protected $table = 'pesanan';
-
     protected $primaryKey = 'no_pesanan';
-
     public $incrementing = false;
-
     protected $keyType = 'string';
-
     public $timestamps = false;
-
     protected $fillable = [
         'no_pesanan',
+        'platform',
         'tanggal',
         'input_at',
         'no_resi',
@@ -35,6 +33,7 @@ class Pesanan extends Model
         'nama_pembeli',
         'username',
         'kurir',
+        'barang_berbahaya',
         'status',
         'status_cek',
 
@@ -42,11 +41,13 @@ class Pesanan extends Model
         'total_harga',
         'total_admin',
         'pencairan',
+        'chat_masuk_at',
 
         'notes',
         'tag',
 
         'batas_kirim_at',
+        'foto_at',
         'batas_kirim_source',
         'batas_kirim_raw',
     ];
@@ -55,15 +56,12 @@ class Pesanan extends Model
         'tanggal' => 'date',
         'input_at' => 'datetime',
         'tanggal_kirim' => 'datetime',
-
         'resi_printed_at' => 'datetime',
         'resi_last_printed_at' => 'datetime',
         'resi_print_count' => 'integer',
-
         'batas_kirim_at' => 'datetime',
-
         'status_cek' => 'boolean',
-
+        'barang_berbahaya' => 'boolean',
         'total_hpp' => 'decimal:2',
         'total_harga' => 'decimal:2',
         'total_admin' => 'decimal:2',
@@ -91,9 +89,7 @@ class Pesanan extends Model
     public function user()
     {
         return $this->belongsTo(
-            User::class,
-            'id_user',
-            'id'
+            User::class, 'id_user','id'
         )->withTrashed();
     }
 
@@ -143,5 +139,25 @@ class Pesanan extends Model
     public function pencairans()
     {
         return $this->hasMany(Pencairan::class, 'no_pesanan', 'no_pesanan');
+    }
+
+    public function customer_address()
+    {
+        return $this->hasOne(customer_addresses::class, 'no_pesanan', 'no_pesanan');
+    }
+
+    public function bukti_pembayaran()
+    {
+        return $this->hasOne(bukti_pembayaran::class, 'no_pesanan', 'no_pesanan');
+    }
+
+    public function fotoMeta(): HasOne
+    {
+        return $this->hasOne(FotoMeta::class, 'no_pesanan', 'no_pesanan');
+    }
+
+    public function komplain()
+    {
+        return $this->hasMany(Komplain::class, 'no_pesanan', 'no_pesanan');
     }
 }

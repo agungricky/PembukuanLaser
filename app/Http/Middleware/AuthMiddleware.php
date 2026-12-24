@@ -9,13 +9,25 @@ use Symfony\Component\HttpFoundation\Response;
 
 class AuthMiddleware
 {
-    /**
-     * Handle an incoming request.
-     */
     public function handle(Request $request, Closure $next): Response
     {
         if (!Auth::check()) {
             return redirect()->route('login');
+        }
+
+        // Pengecekan akun aktif
+        if (!Auth::user()->aktif) {
+
+            Auth::logout();
+
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()
+                ->route('login')
+                ->withErrors([
+                    'name' => 'Akun Anda sudah dinonaktifkan.',
+                ]);
         }
 
         return $next($request);
