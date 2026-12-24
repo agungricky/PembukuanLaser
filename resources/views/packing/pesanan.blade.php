@@ -529,23 +529,16 @@
                     },
 
                     success: function(response) {
+                        console.log(response);
                         scanning = false;
                         scanInput.prop('disabled', false);
-
                         btnScan.prop('disabled', false);
-
                         if (!response.success) {
-
                             playBeep(300, 0.35);
-
                             playVoice('error');
-
                             showMessage(
-
                                 response.message,
-
                                 'danger'
-
                             );
 
                             scanInput.select();
@@ -567,7 +560,6 @@
                         }
 
                         playVoice(voice);
-
                         showMessage(
 
                             response.message,
@@ -635,9 +627,7 @@
                         playVoice('error');
 
                         showMessage(
-
                             pesan,
-
                             'danger'
 
                         );
@@ -658,7 +648,6 @@
         */
 
             function showMessage(message, type = 'info', data = null) {
-
                 scanStatus
                     .removeClass(
                         'status-success status-danger status-warning status-info'
@@ -688,17 +677,13 @@
                 }
 
                 let html = `
-            <div class="w-100 text-center">
-
-                <i class="bi ${icon}"
-                    style="font-size:64px;"></i>
-
-                <div class="mt-3 fw-bold fs-4">
-
-                    ${message}
-
-                </div>
-        `;
+                    <div class="w-100 text-center">
+                        <i class="bi ${icon}"
+                            style="font-size:64px;"></i>
+                        <div class="mt-3 fw-bold fs-4">
+                            ${message}
+                        </div>
+                `;
 
                 if (data && data.success) {
 
