@@ -132,128 +132,142 @@ class PackingPesananController extends Controller
     }
 
     public function scan(Request $request)
-    {
-        if (! Auth::check()) {
+{
+    if (! Auth::check()) {
+        return response()->json([
+            'success' => false,
+            'message' => '❌ Auth error',
+        ], 401);
+    }
+
+    $request->validate([
+        'no_pesanan' => [
+            'required',
+            'string',
+            'max:100',
+        ],
+    ]);
+
+    $kode = preg_replace(
+        '/\s+/',
+        '',
+        trim((string) $request->no_pesanan)
+    );
+
+    if ($kode === '') {
+        return response()->json([
+            'success' => false,
+            'message' => '❌ No. Pesanan / Resi tidak boleh kosong',
+        ], 422);
+    }
+
+    $pesanan = Pesanan::with('toko')
+        ->where('status', 'proses')
+        ->where(function ($q) use ($kode) {
+            $q->where('no_resi', $kode)
+                ->orWhere('no_pesanan', $kode);
+        })
+        ->first();
+
+    if (! $pesanan) {
+        $pesananLama = Pesanan::where(function ($q) use ($kode) {
+            $q->where('no_resi', $kode)
+                ->orWhere('no_pesanan', $kode);
+        })->first();
+
+        if ($pesananLama) {
             return response()->json([
                 'success' => false,
-                'message' => '❌ Auth error',
-            ], 401);
+                'message' => "⚠ Pesanan {$pesananLama->no_pesanan} sudah berstatus {$pesananLama->status}",
+            ], 409);
         }
-
-        $request->validate([
-            'no_pesanan' => [
-                'required',
-                'string',
-                'max:100',
-            ],
-        ]);
-
-        $kode = preg_replace(
-            '/\s+/',
-            '',
-            trim(
-                (string) $request->no_pesanan
-            )
-        );
-
-        $pesanan = Pesanan::with('toko')
-            ->where('status', 'proses')
-            ->where(function ($q) use ($kode) {
-                $q->where('no_resi', $kode)
-                    ->orWhere('no_pesanan', $kode);
-            })
-            ->first();
-        
-        $ResiGabungan = Pesanan::where('no_resi', $pesanan->no_resi)->count();
-
-        if (! $pesanan) {
-            $pesananLama = Pesanan::where(
-                function ($q) use ($kode) {
-                    $q->where('no_resi', $kode)
-                        ->orWhere('no_pesanan', $kode);
-                }
-            )->first();
-
-            if ($pesananLama) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "⚠ Pesanan {$pesananLama->no_pesanan} sudah berstatus {$pesananLama->status}",
-                ], 409);
-            }
-
-            return response()->json([
-                'success' => false,
-                'message' => '❌ No. Pesanan / Resi tidak ditemukan',
-            ], 404);
-        }
-
-
-        DB::transaction(
-            function () use ($ResiGabungan, $pesanan) {
-                if ($ResiGabungan <= 1) {
-                    $pesanan->status = 'kirim';
-                    $pesanan->id_user_kirim = Auth::id();
-                    $pesanan->tanggal_kirim = now();
-                    $pesanan->save();
-
-                    progres_pesanan::create([
-                        'no_pesanan' => $pesanan->no_pesanan,
-                        'role' => 'dikirim',
-                        'user_id' => Auth::id(),
-                    ]);
-                } else {
-                    $noResi = Pesanan::where('no_resi', $pesanan->no_resi)->get();
-                    foreach ($noResi as $value) {
-                        Pesanan::where('no_pesanan', $value->no_pesanan)->update([
-                            'status' => 'kirim',
-                            'id_user_kirim' => Auth::id(),
-                            'tanggal_kirim' => now(),
-                        ]);
-
-                        progres_pesanan::create([
-                            'no_pesanan' => $value->no_pesanan,
-                            'role' => 'dikirim',
-                            'user_id' => Auth::id(),
-                        ]);
-                    }
-                }
-            }
-        );
-
-        $ekspedisi = $this->detectEkspedisi($pesanan->kurir);
-        $sisaProses = Pesanan::where('status', 'proses')->count();
-        $hariIni = Pesanan::whereDate('tanggal_kirim', today())
-            ->where('id_user_kirim', Auth::id())
-            ->count();
-
-        $kurirHariIni = $this->getKurirHariIni();
 
         return response()->json([
-            'success' => true,
-            'message' => "✅ {$pesanan->no_pesanan} berhasil dikirim",
-            'no_pesanan' => $pesanan->no_pesanan,
-            'no_resi' => $pesanan->no_resi,
-            'scan_time' => $pesanan->tanggal_kirim->format('H:i:s'),
-            'status' => 'kirim',
-            'ekspedisi' => $ekspedisi,
-            'remaining_proses' => $sisaProses,
-            'hari_ini' => $hariIni,
-            'kurir_hari_ini' => [
-                'spx' => (int) (
-                    $kurirHariIni->spx ?? 0
-                ),
-                'jnt' => (int) (
-                    $kurirHariIni->jnt ?? 0
-                ),
-                'anteraja' => (int) (
-                    $kurirHariIni->anteraja ?? 0
-                ),
-                'jne' => (int) (
-                    $kurirHariIni->jne ?? 0
-                ),
-            ],
-        ]);
+            'success' => false,
+            'message' => '❌ No. Pesanan / Resi tidak ditemukan',
+        ], 404);
     }
+
+    $now = now();
+    $userId = Auth::id();
+
+    $resiGabungan = DB::transaction(function () use (
+        $pesanan,
+        $now,
+        $userId
+    ) {
+        $query = Pesanan::where('status', 'proses');
+
+        if (filled($pesanan->no_resi)) {
+            $query->where('no_resi', $pesanan->no_resi);
+        } else {
+            $query->where('no_pesanan', $pesanan->no_pesanan);
+        }
+
+        $daftarPesanan = $query
+            ->lockForUpdate()
+            ->get();
+
+        foreach ($daftarPesanan as $item) {
+            $item->status = 'kirim';
+            $item->id_user_kirim = $userId;
+            $item->tanggal_kirim = $now;
+            $item->save();
+
+            progres_pesanan::create([
+                'no_pesanan' => $item->no_pesanan,
+                'role' => 'dikirim',
+                'user_id' => $userId,
+            ]);
+        }
+
+        return $daftarPesanan->count();
+    });
+
+    if ($resiGabungan === 0) {
+        return response()->json([
+            'success' => false,
+            'message' => '⚠ Pesanan sudah diproses sebelumnya',
+        ], 409);
+    }
+
+    $pesanan->refresh();
+
+    $ekspedisi = $this->detectEkspedisi($pesanan->kurir);
+
+    $sisaProses = Pesanan::where('status', 'proses')
+        ->count();
+
+    $hariIni = Pesanan::whereDate('tanggal_kirim', today())
+        ->where('id_user_kirim', $userId)
+        ->count();
+
+    $kurirHariIni = $this->getKurirHariIni();
+
+    return response()->json([
+        'success' => true,
+
+        'message' => $resiGabungan > 1
+            ? "✅ {$resiGabungan} pesanan resi gabungan berhasil dikirim"
+            : "✅ {$pesanan->no_pesanan} berhasil dikirim",
+
+        'no_pesanan' => $pesanan->no_pesanan,
+        'no_resi' => $pesanan->no_resi,
+        'resi_gabungan' => $resiGabungan,
+        'scan_time' => $now->format('H:i:s'),
+        'status' => 'kirim',
+        'ekspedisi' => $ekspedisi,
+        'remaining_proses' => $sisaProses,
+        'hari_ini' => $hariIni,
+
+        'kurir_hari_ini' => [
+            'spx' => (int) ($kurirHariIni->spx ?? 0),
+            'jnt' => (int) ($kurirHariIni->jnt ?? 0),
+            'anteraja' => (int) ($kurirHariIni->anteraja ?? 0),
+            'jne' => (int) ($kurirHariIni->jne ?? 0),
+        ],
+    ]);
+}
 
     public function stats()
     {
